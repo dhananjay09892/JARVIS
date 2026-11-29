@@ -41,6 +41,7 @@ import { createSkillRunner } from './skill-runner.mjs'
 import { createSkillRoutes } from './skill-routes.mjs'
 import { createSkillHost } from './skill-host.mjs'
 import { createKnowledgeBase, parseSources, KNOWLEDGE_SETTINGS } from './knowledge-base.mjs'
+import { createMeetingBriefs, createFollowUps } from './meeting-briefs.mjs'
 import { createMeetingCapture, defaultMeetingsDir, parseKeepDays, MEETING_SETTINGS } from './meeting-capture.mjs'
 import { wrapUntrusted } from './untrusted.mjs'
 import { createAgentDrafter } from './agent-drafts.mjs'
@@ -1950,6 +1951,8 @@ const handleRequest = async (req, res) => {
       const m = meetingCapture().get(decodeURIComponent(path.slice('/meetings/minutes/'.length)))
       return m ? json(200, m) : json(404, { ok: false, reason: 'No such minutes.' })
     }
+    if (req.method === 'GET' && path === '/meetings/briefs') return json(200, { briefs: meetingBriefs.preview({ hours: Number(requestUrl.searchParams.get('hours')) || 12 }), ...meetingBriefs.stats() })
+    if (req.method === 'GET' && path === '/meetings/followups') return json(200, { drafts: followUps.list() })
     if (req.method !== 'POST') return json(404, { ok: false })
     let raw = ''
     for await (const chunk of req) {
@@ -1963,6 +1966,15 @@ const handleRequest = async (req, res) => {
     let body = {}
     try { body = raw ? JSON.parse(raw) : {} } catch { body = null }
     if (!body || typeof body !== 'object' || Array.isArray(body)) return json(400, { ok: false, reason: 'Send JSON.' })
+    // Follow-up drafts: write, edit and approve only. There is no send route.
+    if (path === '/meetings/followup/discard') return json(200, { ok: followUps.discard(String(body.id ?? '')) })
+    if (path.startsWith('/meetings/followup')) {
+      if (killSwitch.isFrozen()) return json(423, { ok: false, reason: 'JARVIS is frozen by the kill switch.' })
+      if (path === '/meetings/followup') return json(200, followUps.draft(String(body.minutesId ?? '')))
+      if (path === '/meetings/followup/revise') return json(200, followUps.revise(String(body.id ?? ''), String(body.text ?? '')))
+      if (path === '/meetings/followup/approve') return json(200, followUps.approve(String(body.id ?? ''), String(body.text ?? '')))
+      return json(404, { ok: false })
+    }
     const mc = meetingCapture()
     // Deleting is always allowed (even when frozen or off); starting or feeding a capture is not.
     if (path === '/meetings/delete') return json(200, typeof body.id === 'string' ? mc.remove(body.id) : mc.forgetAll())
@@ -3090,6 +3102,23 @@ const meetingCapture = () => (meetingStore ??= createMeetingCapture({
   enabled: () => meetingsOn() && !killSwitch.isFrozen(),
   keepDays: () => parseKeepDays(setting(MEETING_SETTINGS.keepDays)),
 }))
+
+/**
+ * Pre-meeting briefs and follow-up drafts (plan 33 phase 3, Q98; see
+ * bridge/meeting-briefs.mjs). A brief is built from what is already synced and
+ * saved minutes, and raised ten minutes before a calendar entry through the
+ * notification policy. Follow-up drafts wait in the draft gate; nothing here
+ * has a sender, so nothing is sent.
+ */
+const savedMinutes = () => (meetingStore ? meetingStore.list().map((m) => meetingStore.get(m.id)).filter(Boolean) : [])
+const meetingBriefs = createMeetingBriefs({
+  store: connectorStore,
+  notifier,
+  minutes: savedMinutes,
+  enabled: () => !killSwitch.isFrozen(),
+})
+if (notifier) setInterval(() => meetingBriefs.tick(), 60_000).unref()
+const followUps = createFollowUps({ minutes: (id) => (meetingStore ? meetingStore.get(id) : null) })
 
 /**
  * Knowledge base (plan 33 phase 1, Q96; see bridge/knowledge-base.mjs). Off
