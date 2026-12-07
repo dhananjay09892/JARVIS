@@ -307,6 +307,22 @@ export function createMeetingCapture({ dir = null, enabled = () => false, keepDa
       return { ok: true, minutes: out }
     },
 
+    /** The lines of the meeting being captured, for an optional summary before it ends. */
+    transcript(id) {
+      expireActive()
+      return active && active.id === id ? active.segments.map((s) => ({ ...s })) : null
+    },
+
+    /** Attach a model-written summary (already filtered) to saved minutes, labelled as such. */
+    setModelSummary(minutesId, text) {
+      const m = minutes.get(minutesId)
+      const body = redact(oneLine(text, 1500)).text
+      if (!m || !body) return { ok: false }
+      m.modelSummary = body
+      save()
+      return { ok: true }
+    },
+
     /** Drop the meeting being captured without making minutes. */
     abandon() {
       const was = active !== null

@@ -45,6 +45,7 @@ import { createSkillRoutes } from './skill-routes.mjs'
 import { createSkillHost } from './skill-host.mjs'
 import { createKnowledgeBase, parseSources, KNOWLEDGE_SETTINGS } from './knowledge-base.mjs'
 import { createMeetingBriefs, createFollowUps } from './meeting-briefs.mjs'
+import { createTaskDrafts } from './meeting-tasks.mjs'
 import { createMeetingCapture, defaultMeetingsDir, minutesAccuracy, parseKeepDays, MEETING_SETTINGS } from './meeting-capture.mjs'
 import { LABELLED_CALL } from './meeting-selfcheck.mjs'
 import { wrapUntrusted } from './untrusted.mjs'
@@ -1984,6 +1985,7 @@ const handleRequest = async (req, res) => {
     }
     if (req.method === 'GET' && path === '/meetings/briefs') return json(200, { briefs: meetingBriefs.preview({ hours: Number(requestUrl.searchParams.get('hours')) || 12 }), ...meetingBriefs.stats() })
     if (req.method === 'GET' && path === '/meetings/followups') return json(200, { drafts: followUps.list() })
+    if (req.method === 'GET' && path === '/meetings/taskdrafts') return json(200, { drafts: meetingTaskDrafts.list() })
     if (req.method !== 'POST') return json(404, { ok: false })
     let raw = ''
     for await (const chunk of req) {
@@ -2004,6 +2006,15 @@ const handleRequest = async (req, res) => {
       if (path === '/meetings/followup') return json(200, followUps.draft(String(body.minutesId ?? '')))
       if (path === '/meetings/followup/revise') return json(200, followUps.revise(String(body.id ?? ''), String(body.text ?? '')))
       if (path === '/meetings/followup/approve') return json(200, followUps.approve(String(body.id ?? ''), String(body.text ?? '')))
+      return json(404, { ok: false })
+    }
+    // Task drafts: write, edit and approve only. There is no route that creates a task.
+    if (path === '/meetings/taskdraft/discard') return json(200, { ok: meetingTaskDrafts.discard(String(body.id ?? '')) })
+    if (path.startsWith('/meetings/taskdraft')) {
+      if (killSwitch.isFrozen()) return json(423, { ok: false, reason: 'JARVIS is frozen by the kill switch.' })
+      if (path === '/meetings/taskdraft') return json(200, meetingTaskDrafts.draft(String(body.minutesId ?? ''), String(body.actionId ?? '')))
+      if (path === '/meetings/taskdraft/revise') return json(200, meetingTaskDrafts.revise(String(body.id ?? ''), String(body.text ?? '')))
+      if (path === '/meetings/taskdraft/approve') return json(200, meetingTaskDrafts.approve(String(body.id ?? ''), String(body.text ?? '')))
       return json(404, { ok: false })
     }
     const mc = meetingCapture()
@@ -3157,6 +3168,8 @@ const meetingBriefs = createMeetingBriefs({
 })
 if (notifier) setInterval(() => meetingBriefs.tick(), 60_000).unref()
 const followUps = createFollowUps({ minutes: (id) => (meetingStore ? meetingStore.get(id) : null) })
+// Task drafts from approved action items (Q138): held for approval, nothing creates a task.
+const meetingTaskDrafts = createTaskDrafts({ minutes: (id) => (meetingStore ? meetingStore.get(id) : null) })
 
 /**
  * Knowledge base (plan 33 phase 1, Q96; see bridge/knowledge-base.mjs). Off
