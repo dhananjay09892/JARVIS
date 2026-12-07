@@ -82,7 +82,7 @@ export function captureLog() {
  * }} opts
  * @returns {Array<[string, () => Promise<void>]>}
  */
-export function connectorTestPack({ factory, credential, respond, onlyHosts }) {
+export function connectorTestPack({ factory, credential, respond, onlyHosts, now }) {
   const id = factory.id
 
   const setup = (handler, { onErase } = {}) => {
@@ -97,6 +97,9 @@ export function connectorTestPack({ factory, credential, respond, onlyHosts }) {
       sleep: async (ms) => { sleeps.push(ms) },
       log,
       onErase,
+      // A connector that reads only recent history needs the clock its fixtures are dated
+      // for; with the real one, the tests start failing once the fixtures grow old.
+      ...(now && { now }),
     })
     const reg = registry.register(factory)
     assert.equal(reg.ok, true, `register ${id}: ${reg.error}`)
