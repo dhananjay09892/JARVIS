@@ -88,6 +88,10 @@ export type PublicSettings = {
   JARVIS_KNOWLEDGE: string
   /** Folders to index, "path;path|cloud" or 'none'. '' means the default (none). */
   JARVIS_KNOWLEDGE_FOLDERS: string
+  /** '1' | '0' — meeting capture and minutes (plan 33, Q97). '' means the default (off). */
+  JARVIS_MEETINGS: string
+  /** Days to keep saved minutes, 1 to 365. '' means the default (30). */
+  JARVIS_MEETINGS_KEEP_DAYS: string
   /** Watch rules for the Watcher agent, or 'none'. '' means the default (none). */
   JARVIS_WATCHES: string
   /** '1' | '0' — the morning briefing answers "brief me" (plan 12, Q34). '' means the default (on). */
@@ -112,6 +116,10 @@ export type PublicSettings = {
   SLACK_APP_TOKEN_set: boolean
   /** '1' | '0' — private answers to the owner on Slack. '' means the default (off). */
   JARVIS_CHANNEL_PRIVATE_SLACK: string
+  /** '1' | '0' — the Discord direct-message channel. '' means the default (off). */
+  JARVIS_DISCORD: string
+  /** Whether a Discord bot token is saved. The token itself never reaches the page. */
+  DISCORD_BOT_TOKEN_set: boolean
   /** '1' | '0' — the SMS channel over Twilio. '' means the default (off). */
   JARVIS_SMS: string
   /** Whether a Twilio account SID is saved. The SID itself never reaches the page. */
