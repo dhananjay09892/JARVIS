@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DAY_NAMES, EVERY_LABEL, emptyPick, scheduleRequest, type WhenPick } from './missionSchedules'
+import { DAY_NAMES, EVERY_LABEL, emptyPick, scheduleRequest, type WhenPick } from './missionSchedules.ts'
 
 const pick = (over: Partial<WhenPick>): WhenPick => ({ ...emptyPick(), ...over })
 

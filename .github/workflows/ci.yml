@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# onnxruntime-node tries to fetch a GPU library on Linux that JARVIS never uses, and the
+# download now answers 404, which fails npm ci. Skip it.
+env:
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
