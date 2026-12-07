@@ -26,7 +26,7 @@ export type ChannelNumber = {
 }
 
 export type ChannelCardSpec = {
-  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email'
+  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp'
   title: string
   /** Per-channel on/off switch. */
   switchSetting: string
@@ -147,6 +147,34 @@ export const CHANNEL_CARDS: readonly ChannelCardSpec[] = [
     testName: (u) => (u ? `mailbox ${u}` : 'your mailbox'),
     pairInstruction: (code) => `Email /pair ${code} to the JARVIS mailbox from your own address within 10 minutes.`,
     accountNoun: 'email address',
+  },
+  {
+    id: 'whatsapp',
+    title: 'WhatsApp',
+    switchSetting: 'JARVIS_WHATSAPP',
+    switchLabel: 'Use my WhatsApp business number',
+    secrets: [
+      { setting: 'WHATSAPP_ACCESS_TOKEN', label: 'Access token', placeholder: 'Permanent token from your Meta app' },
+      { setting: 'WHATSAPP_PHONE_NUMBER_ID', label: 'Phone number id', placeholder: 'Digits, not the phone number', plain: true },
+      { setting: 'WHATSAPP_APP_SECRET', label: 'App secret', placeholder: '32 characters' },
+      { setting: 'WHATSAPP_VERIFY_TOKEN', label: 'Verify token', placeholder: 'A word you make up, 8 or more' },
+    ],
+    intro:
+      'Message JARVIS on WhatsApp through your own Meta app and business number, which cannot also be in the normal WhatsApp app. In Meta, point the webhook at a public web address ending in /inbound/whatsapp that reaches this computer through a relay or tunnel you set up, and enter the same verify token there. Meta can read these messages and may charge for them. JARVIS only replies within 24 hours of your last message.',
+    noPrivateNote: 'Over WhatsApp JARVIS never sends answers from your mail, calendar or files, and never asks for approvals. Look in the app for those.',
+    numbers: [
+      {
+        setting: 'JARVIS_WHATSAPP_DAILY_CAP',
+        label: 'Messages JARVIS may send per day',
+        fallback: '100',
+        pattern: /^[1-9]\d{0,4}$/,
+        hint: 'A whole number from 1 to 99999.',
+        per: 'day',
+      },
+    ],
+    testName: (u) => (u ? `WhatsApp business "${u}"` : 'your WhatsApp number'),
+    pairInstruction: (code) => `Send /pair ${code} to your business number from your own WhatsApp within 10 minutes.`,
+    accountNoun: 'WhatsApp number',
   },
 ]
 

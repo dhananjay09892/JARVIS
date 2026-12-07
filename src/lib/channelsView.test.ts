@@ -31,9 +31,7 @@ const discord = channelCard('discord')!
 const email = channelCard('email')!
 
 test('every card names a channel the bridge knows and settings it registers', () => {
-  // WhatsApp has a backend but no card yet; remove it from this list when its card lands.
-  const withoutCard = ['whatsapp']
-  assert.deepEqual([...CHANNEL_CARDS.map((c) => c.id), ...withoutCard].sort(), Object.keys(CHANNEL_SWITCHES).sort())
+  assert.deepEqual(CHANNEL_CARDS.map((c) => c.id).sort(), Object.keys(CHANNEL_SWITCHES).sort())
   for (const c of CHANNEL_CARDS) {
     assert.equal(c.switchSetting, CHANNEL_SWITCHES[c.id])
     for (const id of [c.switchSetting, c.privateSetting, ...(c.numbers ?? []).map((n) => n.setting), ...c.secrets.map((s) => s.setting)].filter(Boolean) as string[]) {
@@ -158,4 +156,27 @@ test('Email card shows sent today against the daily cap, and what was set aside'
   assert.equal(mailHealthNote({ dropped: 5, authFailed: 0, automated: 2 }), '5 messages ignored so far, 2 automated ones skipped.')
   assert.match(runningNote(true, { on: true, tokenSet: false }, email), /every field/)
   assert.match(runningNote(true, { on: true, tokenSet: true, running: true, health: { lastError: 'login failed' } }, email), /Last problem: login failed/)
+})
+
+test('WhatsApp card: four fields cleared together, no private answers, daily cap matches the registry', () => {
+  const whatsapp = channelCard('whatsapp')!
+  const fields = ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN']
+  assert.deepEqual(whatsapp.secrets.map((s) => s.setting), fields)
+  assert.deepEqual(clearPatch(whatsapp), Object.fromEntries(fields.map((f) => [f, ''])))
+  // only the id is shown while typing; nothing is ever read back
+  assert.deepEqual(whatsapp.secrets.filter((s) => s.plain).map((s) => s.setting), ['WHATSAPP_PHONE_NUMBER_ID'])
+  assert.deepEqual(switchPatch(whatsapp, true), { JARVIS_WHATSAPP: '1' })
+  assert.deepEqual(privatePatch(whatsapp, true), {}, 'nothing can turn private answers on for WhatsApp')
+  assert.match(whatsapp.noPrivateNote ?? '', /never sends answers from your mail/)
+  assert.match(whatsapp.intro, /\/inbound\/whatsapp/)
+  assert.match(whatsapp.pairInstruction('ABCD2345'), /\/pair ABCD2345/)
+  assert.equal(whatsapp.testName!('Home'), 'WhatsApp business "Home"')
+  assert.equal(whatsapp.testName!(undefined), 'your WhatsApp number')
+
+  const cap = whatsapp.numbers![0]
+  assert.equal(cap.per, 'day')
+  assert.deepEqual(numberPatch(cap, ' 25 '), { JARVIS_WHATSAPP_DAILY_CAP: '25' })
+  const reg = (Array.isArray(REGISTRY) ? REGISTRY : Object.values(REGISTRY)).find((r: { id: string }) => r.id === cap.setting) as { pattern: RegExp; default: string }
+  assert.equal(reg.pattern.source, cap.pattern.source)
+  assert.equal(reg.default, cap.fallback)
 })
