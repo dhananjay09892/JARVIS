@@ -115,6 +115,7 @@ for (const [name, run] of connectorTestPack({
   credential: { key: 'token', value: TOKEN },
   respond: ({ url, init, injection }) => fakeSlack({ injection }).respond({ url, init }),
   onlyHosts: [SLACK_HOST],
+  now: () => NOW,
 })) test(name, run)
 
 function setup(fake = fakeSlack(), { connected = true, opts } = {}) {

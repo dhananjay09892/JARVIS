@@ -67,6 +67,7 @@ for (const [name, run] of connectorTestPack({
   credential: { key: 'token', value: KEY },
   respond: ({ url, init, injection }) => fakeGranola({ injection }).respond({ url, init }),
   onlyHosts: [GRANOLA_HOST],
+  now: () => NOW,
 })) test(name, run)
 
 test('granola: the card is valid, read-only, R1, with no live tool', () => {

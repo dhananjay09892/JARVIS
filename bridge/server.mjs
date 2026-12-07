@@ -42,7 +42,8 @@ import { createSkillRoutes } from './skill-routes.mjs'
 import { createSkillHost } from './skill-host.mjs'
 import { createKnowledgeBase, parseSources, KNOWLEDGE_SETTINGS } from './knowledge-base.mjs'
 import { createMeetingBriefs, createFollowUps } from './meeting-briefs.mjs'
-import { createMeetingCapture, defaultMeetingsDir, parseKeepDays, MEETING_SETTINGS } from './meeting-capture.mjs'
+import { createMeetingCapture, defaultMeetingsDir, minutesAccuracy, parseKeepDays, MEETING_SETTINGS } from './meeting-capture.mjs'
+import { LABELLED_CALL } from './meeting-selfcheck.mjs'
 import { wrapUntrusted } from './untrusted.mjs'
 import { createAgentDrafter } from './agent-drafts.mjs'
 import { createAgentProposer, createProposalState, proposalsStateFile } from './agent-proposals.mjs'
@@ -1941,7 +1942,7 @@ const handleRequest = async (req, res) => {
     }
     const path = requestUrl.pathname
     if (req.method === 'GET' && path === '/meetings/notice') return json(200, meetingCapture().notice())
-    if (req.method === 'GET' && path === '/meetings/status') return json(200, meetingsOn() || meetingStore ? meetingCapture().status() : { enabled: false })
+    if (req.method === 'GET' && path === '/meetings/status') return json(200, { ...(meetingsOn() || meetingStore ? meetingCapture().status() : { enabled: false }), accuracy: minutesAccuracy(LABELLED_CALL) })
     if (!origin) {
       res.writeHead(403, cors)
       return res.end('forbidden')
@@ -3142,6 +3143,15 @@ const KNOWLEDGE_WORDS = /\b(my (notes|files|documents|docs|folders)|knowledge ba
  * still answered locally at /knowledge/ask. Anything that goes wrong leaves
  * the sentence as it was.
  */
+function knowledgeLocalReply(said) {
+  try {
+    if (!KNOWLEDGE_WORDS.test(said) || setting(KNOWLEDGE_SETTINGS.enabled) !== '1') return null
+    return knowledgeBase().restrictedAnswer(said)
+  } catch {
+    return null
+  }
+}
+
 function knowledgeNote(said) {
   try {
     if (!KNOWLEDGE_WORDS.test(said) || setting(KNOWLEDGE_SETTINGS.enabled) !== '1') return ''
@@ -3315,7 +3325,7 @@ const channels = createChannelService({
   killSwitch,
   bus,
   audit,
-  adapterDeps: { usageFile: join(settingsDir(), 'sms-usage.json') },
+  adapterDeps: { usageFile: join(settingsDir(), 'sms-usage.json'), emailUsageFile: join(settingsDir(), 'email-usage.json') },
 })
 void channels.apply()
 
@@ -3758,6 +3768,20 @@ wss.on('connection', (socket, req) => {
       const context = contextQueue.then(() => contextBroker.forTurn(msg.text, { role: speakerRole() }))
       contextQueue = context.catch(() => {})
       void settling.then(() => context).catch(() => null).then(async (gathered) => {
+        // A question the owner's restricted folders answer is answered here, from
+        // those passages, and never reaches a brain. What is saved with the
+        // conversation says only that it happened, so the passages cannot come
+        // back later as memory context for a brain.
+        const local = knowledgeLocalReply(msg.text)
+        if (local) {
+          answering = id
+          stored?.start()
+          sm?.delta('(Answered on this computer from a restricted folder.)')
+          sm?.done({ reason: 'complete' })
+          sendTurn({ type: 'text', delta: local.text })
+          sendTurn({ type: 'done', text: local.text, costUsd: 0 })
+          return
+        }
         const ranSkill = await skillNote(msg.text)
         const fromFiles = knowledgeNote(msg.text)
         answering = id
