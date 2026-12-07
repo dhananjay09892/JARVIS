@@ -18,6 +18,7 @@ import {
 import {
   CHANNEL_CARDS,
   clearPatch,
+  mailHealthNote,
   numberPatch,
   privateAnswers,
   privatePatch,
@@ -236,6 +237,7 @@ function ChannelCard({
         {spec.intro}
         {note ? ` ${note}` : ''}
       </p>
+      {spec.id === 'email' && ch?.running && mailHealthNote(ch.health) && <p className="mem-note">{mailHealthNote(ch.health)}</p>}
       <div className="mem-add">
         {spec.secrets.map((s) => (
           <label key={s.setting}>
@@ -309,7 +311,7 @@ function ChannelCard({
       )}
 
       {spec.numbers?.map((n) => (
-        <NumberField key={n.setting} n={n} current={n.setting === 'JARVIS_SMS_MONTHLY_CAP' ? ch?.cap : undefined} busy={busy} save={save} usage={usageNote(ch)} />
+        <NumberField key={n.setting} n={n} current={ch?.cap} busy={busy} save={save} usage={usageNote(ch, n.per)} />
       ))}
 
       {spec.privateSetting ? (
