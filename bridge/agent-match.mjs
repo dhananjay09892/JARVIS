@@ -36,6 +36,9 @@ const MAX_TEXT = 4000
  * are matched against the lowercased request; `\b` keeps them to whole words.
  */
 export const STARTER_HINTS = Object.freeze({
+  'connector-setup': Object.freeze([
+    [/\b(?:connect|set ?up|link|hook up)\b(?:\W+\w+){0,4}?\W+(?:connectors?|integrations?|notion|slack|github|gmail|google (?:calendar|drive|contacts|tasks))\b/, 4],
+  ]),
   researcher: Object.freeze([
     [/\bresearch(?:es|ing)?\b/, 3],
     [/\b(?:find|look|dig) (?:out|up|into)\b/, 2],

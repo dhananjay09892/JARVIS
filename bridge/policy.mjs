@@ -95,6 +95,18 @@ export const BROWSER_ACT_TOOLS = Object.freeze([BROWSER_FILL_TOOL, BROWSER_SUBMI
 export const BROWSER_OPERATOR_ID = 'browser-operator'
 
 /**
+ * The Connector Setup agent's server (connector-setup.mjs). Listing what can be
+ * set up is reading. Saving a token and connecting changes what JARVIS can
+ * reach, so it is the built-in agent's alone, waits for writes, and asks the
+ * owner. It also gets the fill and submit tools above, on a browser limited to
+ * the setup sites.
+ */
+export const SETUP_SERVER = 'jarvis_setup'
+export const SETUP_SAVE_TOOL = 'save_and_connect'
+export const SETUP_TOOL_NAMES = Object.freeze(['list_setups', SETUP_SAVE_TOOL])
+export const CONNECTOR_SETUP_ID = 'connector-setup'
+
+/**
  * Both spellings of every renamed built-in are listed on purpose. The SDK
  * presents several tools to the model under newer names — Task is Agent,
  * BashOutput is TaskOutput, KillShell is TaskStop, and the MCP resource tools
@@ -475,8 +487,15 @@ function toolRule(name, { allowWrites, isMemoryTool, isWorkflowTool, isTaskTool,
     if (server === BROWSER_SERVER) {
       if (!BROWSER_TOOL_NAMES.includes(tool)) return fixed(false, 'own-server-list')
       if (!BROWSER_ACT_TOOLS.includes(tool)) return fixed(true, 'own-browser')
-      if (agentId !== BROWSER_OPERATOR_ID) return fixed(false, 'browser-act-only')
+      if (agentId !== BROWSER_OPERATOR_ID && agentId !== CONNECTOR_SETUP_ID) return fixed(false, 'browser-act-only')
       return writes('browser-act')
+    }
+    // Connector Setup: the list is reading; saving is the built-in agent's alone.
+    if (server === SETUP_SERVER) {
+      if (!SETUP_TOOL_NAMES.includes(tool)) return fixed(false, 'own-server-list')
+      if (tool !== SETUP_SAVE_TOOL) return fixed(true, 'own-server-list')
+      if (agentId !== CONNECTOR_SETUP_ID) return fixed(false, 'setup-save-only')
+      return writes('setup-save')
     }
     // Saved memories are local data. These tools can neither act nor approve.
     if (server === 'jarvis_memory') return fixed(isMemoryTool(tool) === true, 'own-server-list')
@@ -624,7 +643,9 @@ export const RULE_REASONS = Object.freeze({
   'subagent': 'Starting a sub-agent needs general writes.',
   'delegate-coordinator-only': 'Only the Coordinator may start other agents.',
   'coder-pull-request-only': 'Only the Coder may open a pull request.',
-  'browser-act-only': 'Only the Browser Operator may fill in or submit a page.',
+  'browser-act-only': 'Only the Browser Operator or Connector Setup may fill in or submit a page.',
+  'setup-save-only': 'Only Connector Setup may save a token and connect a service.',
+  'setup-save': 'Connecting a service needs general writes, and asks for approval each time.',
   'browser-act': 'Filling in and submitting a page needs general writes, and every submit asks for approval.',
   'webhook-send': 'Sending a webhook message leaves this computer, so it needs general writes and approval for each send unless the target is pre-approved.',
   'coder-pull-request': 'Opening a pull request publishes code, so it needs general writes and approval each time.',

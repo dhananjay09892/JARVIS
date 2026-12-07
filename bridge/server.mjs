@@ -25,6 +25,9 @@ import { displayServer } from './panels.mjs'
 import { uiServer } from './ui.mjs'
 import { chromeAvailable, chromeBrowser, chromeServer } from './chrome.mjs'
 import { BROWSER_SERVER, browserOperatorServer, createBrowserOperator } from './browser-operator.mjs'
+import {
+  CONNECTOR_SETUP_ID, SETUP_SERVER, SETUP_URLS, connectorSetupServer, createConnectorSetup, setupBrowser,
+} from './connector-setup.mjs'
 import { visionServer } from './vision.mjs'
 import { appsServer } from './apps.mjs'
 import { workspaceServer, workspaceFiles, WORKSPACE_ROOT } from './workspace.mjs'
@@ -2770,7 +2773,7 @@ try {
  * copy (agent-runtime.mjs narrowServers); a plain task gets them all, as
  * before. Memory is only there for an agent whose definition may read it.
  */
-function workerServers({ report, ask, approve, withMemory = false, coder = null, browserOp = null, taskId = null }) {
+function workerServers({ report, ask, approve, withMemory = false, coder = null, browserOp = null, setup = null, taskId = null }) {
   return {
     ...MCP_SERVERS,
     jarvis_task: progressServer(report, ask),
@@ -2780,6 +2783,8 @@ function workerServers({ report, ask, approve, withMemory = false, coder = null,
     [CODER_SERVER]: coderServer(coder),
     // The Browser Operator's step-by-step browser (browser-operator.mjs); every submit asks.
     [BROWSER_SERVER]: browserOperatorServer(browserOp),
+    // Connector Setup's list and save-and-connect (connector-setup.mjs); the model never sees the token.
+    [SETUP_SERVER]: connectorSetupServer(setup),
     // The morning briefing, read-only (briefing-agent.mjs); kept against this task's id.
     [BRIEFING_SERVER]: briefingServer(taskId),
     // The Watcher's check, read-only (watcher.mjs); kept against this task's id.
@@ -2855,6 +2860,9 @@ function runNamedAgent({ task, signal, report, ask, wrapApprove, agent, budget, 
   const approve = auditedApprove(wrapApprove(approvalHub.request), agentAuditSink(audit, agent.id), 'worker')
   const taint = createTaintTracker({ seen: seenUrls, isEffectful: isVetoed, tainted: true })
   taint.noteOwnerText(withoutUntrusted(`${task.title}\n${task.goal}`))
+  // Connector Setup's own fixed addresses: the bridge chose them, so opening one asks nothing.
+  const settingUp = agent.id === CONNECTOR_SETUP_ID
+  if (settingUp) taint.noteOwnerText(SETUP_URLS.join('\n'))
   const controller = new AbortController()
   signal.addEventListener('abort', () => controller.abort(), { once: true })
 
@@ -2866,9 +2874,11 @@ function runNamedAgent({ task, signal, report, ask, wrapApprove, agent, budget, 
     : null
   // The owner's browser for this task, made only if the agent's file lists the Browser Operator's tools.
   const browserOp = plan.allowed.some((n) => mcpServerOf(n) === BROWSER_SERVER)
-    ? createBrowserOperator({ browser: chromeBrowser, approve })
+    ? createBrowserOperator({ browser: settingUp ? setupBrowser(chromeBrowser) : chromeBrowser, approve })
     : null
-  const all = workerServers({ report, ask, approve, withMemory: agent.memory !== 'none', coder, browserOp, taskId: task.id })
+  // Reads the page itself, unfiltered, and keeps what it finds on this side.
+  const setup = settingUp ? createConnectorSetup({ registry: connectors, browser: chromeBrowser, approve }) : null
+  const all = workerServers({ report, ask, approve, withMemory: agent.memory !== 'none', coder, browserOp, setup, taskId: task.id })
   // The Coordinator, when the task manager lets this run delegate, also gets
   // the delegation tools; the policy still has to agree to each of them.
   const delegating = delegation ? DELEGATE_TOOLS.filter((n) => policy.decideTool(n)) : []

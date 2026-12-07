@@ -380,7 +380,7 @@ export function markUntrustedResult(result, source) {
  * the one that applies when this list is out of date.
  */
 const SELF_LABELLED_SERVERS = new Set([
-  'jarvis', 'jarvis_ui', 'jarvis_apps', 'jarvis_eyes', 'jarvis_workflows', 'jarvis_chrome', 'jarvis_browser',
+  'jarvis', 'jarvis_ui', 'jarvis_apps', 'jarvis_eyes', 'jarvis_workflows', 'jarvis_chrome', 'jarvis_browser', 'jarvis_setup',
 ])
 
 /** Built-in tools that only report on the agent's own bookkeeping. */
