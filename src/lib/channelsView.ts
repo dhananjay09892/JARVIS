@@ -21,10 +21,12 @@ export type ChannelNumber = {
   fallback: string
   pattern: RegExp
   hint: string
+  /** The period the limit counts over; the card's usage line follows it. */
+  per: 'day' | 'month'
 }
 
 export type ChannelCardSpec = {
-  id: 'telegram' | 'slack' | 'discord' | 'sms'
+  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email'
   title: string
   /** Per-channel on/off switch. */
   switchSetting: string
@@ -111,11 +113,40 @@ export const CHANNEL_CARDS: readonly ChannelCardSpec[] = [
         fallback: '50',
         pattern: /^[1-9]\d{0,4}$/,
         hint: 'A whole number from 1 to 99999.',
+        per: 'month',
       },
     ],
     testName: (u) => (u ? `Twilio account "${u}"` : 'your Twilio account'),
     pairInstruction: (code) => `Send /pair ${code} as a text message to your Twilio number from your own phone within 10 minutes.`,
     accountNoun: 'phone number',
+  },
+  {
+    id: 'email',
+    title: 'Email',
+    switchSetting: 'JARVIS_EMAIL',
+    switchLabel: 'Use a mailbox for JARVIS',
+    secrets: [
+      { setting: 'EMAIL_USERNAME', label: 'Email address', placeholder: 'jarvis@example.com', plain: true },
+      { setting: 'EMAIL_PASSWORD', label: 'App password', placeholder: 'An app password, not your main one' },
+      { setting: 'EMAIL_IMAP_SERVER', label: 'Incoming server (IMAP)', placeholder: 'imap.example.com', plain: true },
+      { setting: 'EMAIL_SMTP_SERVER', label: 'Outgoing server (SMTP)', placeholder: 'smtp.example.com:587', plain: true },
+    ],
+    intro:
+      'Email JARVIS from your own address. Use a mailbox made just for JARVIS (not your main one) with an app password you can revoke. JARVIS reads only new mail and never changes or deletes any. Email can be faked and is slow, so JARVIS ignores mail that fails its sender checks, answers only the address you pair, and only ever sends short answers.',
+    noPrivateNote: 'Over email JARVIS never sends answers from your mail, calendar or files, and never asks for approvals. Look in the app for those.',
+    numbers: [
+      {
+        setting: 'JARVIS_EMAIL_DAILY_CAP',
+        label: 'Emails JARVIS may send per day',
+        fallback: '50',
+        pattern: /^[1-9]\d{0,2}$/,
+        hint: 'A whole number from 1 to 999.',
+        per: 'day',
+      },
+    ],
+    testName: (u) => (u ? `mailbox ${u}` : 'your mailbox'),
+    pairInstruction: (code) => `Email /pair ${code} to the JARVIS mailbox from your own address within 10 minutes.`,
+    accountNoun: 'email address',
   },
 ]
 
@@ -134,12 +165,40 @@ export function numberPatch(n: ChannelNumber, typed: string): Record<string, str
   return n.pattern.test(v) ? { [n.setting]: v } : null
 }
 
-/** "12 of 50 sent this month", or just the limit when the count is not known. */
-export function usageNote(ch: { cap?: number; sentThisMonth?: number | null } | undefined): string {
+/** "12 of 50 sent this month" (or today), or just the limit when the count is not known. */
+export function usageNote(
+  ch: { cap?: number; sentThisMonth?: number | null; sentToday?: number | null } | undefined,
+  per: 'day' | 'month' = 'month',
+): string {
   if (!ch || typeof ch.cap !== 'number') return ''
-  return typeof ch.sentThisMonth === 'number'
-    ? `${ch.sentThisMonth} of ${ch.cap} messages sent this month.`
-    : `Limit: ${ch.cap} messages a month.`
+  const sent = per === 'day' ? ch.sentToday : ch.sentThisMonth
+  const when = per === 'day' ? 'today' : 'this month'
+  return typeof sent === 'number'
+    ? `${sent} of ${ch.cap} messages sent ${when}.`
+    : `Limit: ${ch.cap} messages a ${per}.`
+}
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/**
+ * Email only: what the mailbox check has been doing, from the channel health.
+ * Counts are of mail that was set aside, never of anything that was acted on.
+ */
+export function mailHealthNote(h: ChannelHealthMail | null | undefined): string {
+  if (!h || typeof h.dropped !== 'number') return ''
+  const parts: string[] = []
+  if (h.lastAuth?.verdict) parts.push(`Last sender check: ${h.lastAuth.verdict}.`)
+  parts.push(`${plural(h.dropped, 'message', 'messages')} ignored so far`
+    + (h.authFailed ? ` (${h.authFailed} failed the sender check)` : '')
+    + (h.automated ? `, ${plural(h.automated, 'automated one', 'automated ones')} skipped` : '') + '.')
+  return parts.join(' ')
+}
+
+export type ChannelHealthMail = {
+  dropped?: number
+  authFailed?: number
+  automated?: number
+  lastAuth?: { verdict?: string; at?: number }
 }
 
 /** A token field the owner has typed into is saved only when it is not blank. */

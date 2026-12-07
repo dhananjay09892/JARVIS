@@ -48,10 +48,22 @@ export type ChannelsStatus = {
     on: boolean
     tokenSet: boolean
     running: boolean
-    health: { ok: boolean; running: boolean; lastPollAt?: number; lastError?: string; sentThisMonth?: number } | null
-    /** SMS only: the monthly message limit and what has been sent this month (null when not running). */
+    health: {
+      ok: boolean
+      running: boolean
+      lastPollAt?: number
+      lastError?: string
+      sentThisMonth?: number
+      /** Email only: mail set aside, and the last sender-check result. */
+      dropped?: number
+      authFailed?: number
+      automated?: number
+      lastAuth?: { verdict?: string; at?: number }
+    } | null
+    /** SMS, email and WhatsApp: the message limit and what has been sent in its period (null when not running). */
     cap?: number
     sentThisMonth?: number | null
+    sentToday?: number | null
     pairing: PairingState
   }>
   bindings: ChannelBindingView[]

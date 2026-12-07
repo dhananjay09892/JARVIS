@@ -14,6 +14,7 @@ import {
   numberPatch,
   tokenPatch,
   usageNote,
+  mailHealthNote,
 } from './channelsView.ts'
 // @ts-expect-error plain JS bridge modules, no type declarations
 import { CHANNEL_SWITCHES } from '../../bridge/channels/service.mjs'
@@ -27,9 +28,12 @@ const slack = channelCard('slack')!
 const telegram = channelCard('telegram')!
 const sms = channelCard('sms')!
 const discord = channelCard('discord')!
+const email = channelCard('email')!
 
 test('every card names a channel the bridge knows and settings it registers', () => {
-  assert.deepEqual(CHANNEL_CARDS.map((c) => c.id).sort(), Object.keys(CHANNEL_SWITCHES).sort())
+  // WhatsApp has a backend but no card yet; remove it from this list when its card lands.
+  const withoutCard = ['whatsapp']
+  assert.deepEqual([...CHANNEL_CARDS.map((c) => c.id), ...withoutCard].sort(), Object.keys(CHANNEL_SWITCHES).sort())
   for (const c of CHANNEL_CARDS) {
     assert.equal(c.switchSetting, CHANNEL_SWITCHES[c.id])
     for (const id of [c.switchSetting, c.privateSetting, ...(c.numbers ?? []).map((n) => n.setting), ...c.secrets.map((s) => s.setting)].filter(Boolean) as string[]) {
@@ -113,4 +117,45 @@ test('Discord has one token, no private-answers switch and a plain pairing line'
   assert.ok(discord.noPrivateNote)
   assert.match(discord.pairInstruction('ABC123'), /\/pair ABC123/)
   assert.equal(privateAnswers(discord, {}), false)
+})
+
+test('Email card: four fields cleared together, no private answers, daily cap matches the registry', () => {
+  assert.deepEqual(email.secrets.map((s) => s.setting), ['EMAIL_USERNAME', 'EMAIL_PASSWORD', 'EMAIL_IMAP_SERVER', 'EMAIL_SMTP_SERVER'])
+  assert.deepEqual(clearPatch(email), { EMAIL_USERNAME: '', EMAIL_PASSWORD: '', EMAIL_IMAP_SERVER: '', EMAIL_SMTP_SERVER: '' })
+  assert.deepEqual(switchPatch(email, true), { JARVIS_EMAIL: '1' })
+  assert.equal(email.privateSetting, undefined)
+  assert.deepEqual(privatePatch(email, true), {}, 'nothing can turn private answers on for email')
+  assert.equal(privateAnswers(email, { privateTelegram: true, privateSlack: true }), false)
+  assert.match(email.noPrivateNote ?? '', /never sends answers from your mail/)
+  assert.match(email.intro, /can be faked/)
+  // only the password is hidden; nothing is ever read back
+  assert.deepEqual(email.secrets.filter((s) => !s.plain).map((s) => s.setting), ['EMAIL_PASSWORD'])
+  assert.deepEqual(tokenPatch(email.secrets[1], ' app-password-1 '), { EMAIL_PASSWORD: 'app-password-1' })
+  assert.equal(tokenPatch(email.secrets[0], '   '), null)
+  assert.match(email.pairInstruction('ABCD2345'), /\/pair ABCD2345/)
+  assert.equal(email.testName!('…@example.com'), 'mailbox …@example.com')
+  assert.equal(email.testName!(undefined), 'your mailbox')
+
+  const cap = email.numbers![0]
+  assert.equal(cap.per, 'day')
+  for (const bad of ['0', '-1', '1.5', '1000', '', 'abc']) assert.equal(numberPatch(cap, bad), null, bad)
+  assert.deepEqual(numberPatch(cap, ' 25 '), { JARVIS_EMAIL_DAILY_CAP: '25' })
+  const reg = (Array.isArray(REGISTRY) ? REGISTRY : Object.values(REGISTRY)).find((r: { id: string }) => r.id === cap.setting) as { pattern: RegExp; default: string }
+  assert.equal(reg.pattern.source, cap.pattern.source)
+  assert.equal(reg.default, cap.fallback)
+})
+
+test('Email card shows sent today against the daily cap, and what was set aside', () => {
+  assert.equal(usageNote({ cap: 50, sentToday: 3 }, 'day'), '3 of 50 messages sent today.')
+  assert.equal(usageNote({ cap: 50, sentToday: null }, 'day'), 'Limit: 50 messages a day.')
+  assert.equal(usageNote({ cap: 50, sentThisMonth: 3 }, 'day'), 'Limit: 50 messages a day.', 'a monthly count is not shown as a daily one')
+  assert.equal(mailHealthNote(null), '')
+  assert.equal(mailHealthNote({}), '')
+  assert.equal(
+    mailHealthNote({ dropped: 1, authFailed: 1, lastAuth: { verdict: 'fail' } }),
+    'Last sender check: fail. 1 message ignored so far (1 failed the sender check).',
+  )
+  assert.equal(mailHealthNote({ dropped: 5, authFailed: 0, automated: 2 }), '5 messages ignored so far, 2 automated ones skipped.')
+  assert.match(runningNote(true, { on: true, tokenSet: false }, email), /every field/)
+  assert.match(runningNote(true, { on: true, tokenSet: true, running: true, health: { lastError: 'login failed' } }, email), /Last problem: login failed/)
 })
