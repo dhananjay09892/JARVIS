@@ -32,6 +32,7 @@ export const ADAPTERS = Object.freeze({
   sms: () => import('./sms.mjs'),
   email: () => import('./email.mjs'),
   whatsapp: () => import('./whatsapp.mjs'),
+  signal: () => import('./signal.mjs'),
 })
 
 export const REPLIES = Object.freeze({
