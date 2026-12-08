@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PublicSettings } from '../lib/settings'
+import { startMeetingMic, type MeetingMic } from '../lib/meetingMic'
 import {
-  abandonMeeting, canStart, decideAction, deleteMinutes, endMeeting, forgetAllMinutes, getMeetingNotice, getMeetingStatus,
+  abandonMeeting, approveTaskDraft, canStart, discardTaskDraft, listTaskDrafts, makeTaskDraft, reviseTaskDraft,
+  MODEL_SUMMARY_LABEL, SUMMARY_MODE_LABELS, parseSummaryMode, type SummaryMode, type TaskDraft, decideAction, deleteMinutes, endMeeting, forgetAllMinutes, getMeetingNotice, getMeetingStatus,
   getMinutes, keepDaysProblem, listMinutes, meetingStatsText, minutesRowText, startMeeting,
   type MeetingStatus, type Minutes, type MinutesRow, type Notice,
 } from '../lib/meetings'
@@ -11,8 +13,10 @@ import {
  * keep them, start and end a capture (the notice is shown first and the box
  * must be ticked), read the minutes, approve or dismiss each action item, and
  * delete minutes. Approving only marks the item. Everything is plain text.
- * Feeding live speech into a capture is a later step: until then lines arrive
- * through the bridge's /meetings/segment route.
+ * "Listen on this computer's microphone" feeds speech-to-text lines (labelled
+ * with the speaker when speaker ID knows them) into the capture while it runs.
+ * Approved action items can become task drafts that wait for approval; nothing
+ * creates a task. A model-written summary, when switched on, is labelled.
  */
 export function Meetings({ settings, busy, patchSetting }: {
   settings: PublicSettings | null
@@ -29,14 +33,24 @@ export function Meetings({ settings, busy, patchSetting }: {
   const [days, setDays] = useState('')
   const [note, setNote] = useState('')
   const [working, setWorking] = useState(false)
+  const [restricted, setRestricted] = useState(false)
+  const [useMic, setUseMic] = useState(true)
+  const [drafts, setDrafts] = useState<TaskDraft[]>([])
+  const [edits, setEdits] = useState<Record<string, string>>({})
+  const mic = useRef<MeetingMic | null>(null)
 
   const on = (settings?.JARVIS_MEETINGS ?? '0') === '1'
   const keep = settings?.JARVIS_MEETINGS_KEEP_DAYS || '30'
+  const summaryMode: SummaryMode = parseSummaryMode(settings?.JARVIS_MEETINGS_SUMMARY)
   const capturing = status?.capturing ?? null
+  // The microphone is released whenever this screen goes away.
+  useEffect(() => () => { void mic.current?.stop(); mic.current = null }, [])
+  useEffect(() => { if (!capturing && mic.current) { void mic.current.stop(); mic.current = null } }, [capturing])
 
   const load = useCallback(() => {
     getMeetingStatus().then(setStatus).catch(() => setStatus(null))
     listMinutes().then(setRows).catch(() => setRows([]))
+    listTaskDrafts().then(setDrafts).catch(() => setDrafts([]))
   }, [])
   useEffect(load, [load, on])
   useEffect(() => {
@@ -107,13 +121,27 @@ export function Meetings({ settings, busy, patchSetting }: {
             </button>
           </p>
 
+          <p>
+            <label>
+              Model-written summary{' '}
+              <select
+                value={summaryMode}
+                disabled={disabled}
+                aria-label="Model-written summary"
+                onChange={(e) => void patchSetting({ JARVIS_MEETINGS_SUMMARY: e.target.value }).then(load)}
+              >
+                {(Object.keys(SUMMARY_MODE_LABELS) as SummaryMode[]).map((m) => <option key={m} value={m}>{SUMMARY_MODE_LABELS[m]}</option>)}
+              </select>
+            </label>
+          </p>
+
           {capturing ? (
             <p>
               <strong>Capturing: {capturing.title}</strong> <span className="mem-note">({capturing.lines} lines)</span>{' '}
-              <button disabled={disabled} onClick={() => act(() => endMeeting(capturing.id), 'Meeting ended. The minutes are below.')}>
+              <button disabled={disabled} onClick={() => act(async () => { await mic.current?.stop(); mic.current = null; const r = await endMeeting(capturing.id); return r.ok && r.summary && !r.summary.ok && summaryMode !== 'off' ? { ok: true, reason: r.summary.reason } : r }, 'Meeting ended. The minutes are below.')}>
                 End and make minutes
               </button>{' '}
-              <button disabled={disabled} onClick={() => act(abandonMeeting, 'Dropped. No minutes were made.')}>
+              <button disabled={disabled} onClick={() => act(async () => { await mic.current?.stop(); mic.current = null; return abandonMeeting() }, 'Dropped. No minutes were made.')}>
                 Drop it
               </button>
             </p>
@@ -131,12 +159,28 @@ export function Meetings({ settings, busy, patchSetting }: {
                   </label>
                   <br />
                   <label>
+                    <input type="checkbox" checked={useMic} disabled={disabled} onChange={(e) => setUseMic(e.target.checked)} />{' '}
+                    Listen on this computer's microphone (each few seconds are sent to speech-to-text, then dropped; the sound is never kept)
+                  </label>
+                  <br />
+                  <label>
+                    <input type="checkbox" checked={restricted} disabled={disabled} onChange={(e) => setRestricted(e.target.checked)} />{' '}
+                    Restricted: this meeting's text never goes to a cloud model
+                  </label>
+                  <br />
+                  <label>
                     Title{' '}
                     <input type="text" value={title} maxLength={120} placeholder="Meeting" disabled={disabled} onChange={(e) => setTitle(e.target.value)} />
                   </label>{' '}
                   <button
                     disabled={disabled || !notice || !canStart({ enabled: on, noticeShown, consent, capturing: false })}
-                    onClick={() => notice && act(() => startMeeting(title, notice), 'Capture started.', () => { setNoticeShown(false); setConsent(false); setTitle('') })}
+                    onClick={() => notice && act(async () => {
+                      const r = await startMeeting(title, notice, restricted)
+                      if (r.ok && r.id && useMic) {
+                        try { mic.current = await startMeetingMic(r.id, undefined, setNote) } catch { setNote('The microphone could not be opened. Capture is running; lines can still be added through the bridge.') }
+                      }
+                      return r
+                    }, 'Capture started.', () => { setNoticeShown(false); setConsent(false); setTitle(''); setRestricted(false) })}
                   >
                     Start
                   </button>{' '}
@@ -167,6 +211,7 @@ export function Meetings({ settings, busy, patchSetting }: {
             <div className="conn-card" role="region" aria-label={`Minutes: ${open.title}`}>
               <p><strong>{open.title}</strong> <button onClick={() => setOpen(null)}>Close</button></p>
               {open.summary.length > 0 && (<><p className="mem-note">Summary</p><ul>{open.summary.map((s, i) => <li key={i}>{s}</li>)}</ul></>)}
+              {open.modelSummary && (<><p className="mem-note">{MODEL_SUMMARY_LABEL}</p><p>{open.modelSummary}</p></>)}
               {open.decisions.length > 0 && (<><p className="mem-note">Decisions</p><ul>{open.decisions.map((s, i) => <li key={i}>{s}</li>)}</ul></>)}
               <p className="mem-note">Action items (approving only marks them; nothing is created or sent)</p>
               {open.actions.length === 0 && <p>None found.</p>}
@@ -174,6 +219,9 @@ export function Meetings({ settings, busy, patchSetting }: {
                 {open.actions.map((a) => (
                   <li key={a.id}>
                     {a.text}{a.owner ? ` · ${a.owner}` : ''}{a.due ? ` · by ${a.due}` : ''} <span className="mem-note">{a.state}</span>{' '}
+                    {a.state === 'approved' && (
+                      <button disabled={disabled} onClick={() => act(() => makeTaskDraft(open.id, a.id), 'A task draft is waiting below. Nothing was created.')}>Draft a task</button>
+                    )}
                     {a.state === 'pending' && (
                       <>
                         <button disabled={disabled} onClick={() => act(() => decideAction(open.id, a.id, 'approve'), 'Approved.', () => void getMinutes(open.id).then(setOpen))}>Approve</button>{' '}
@@ -186,6 +234,28 @@ export function Meetings({ settings, busy, patchSetting }: {
             </div>
           )}
         </>
+      )}
+      {on && drafts.length > 0 && (
+        <div role="region" aria-label="Task drafts">
+          <p className="mem-note">Task drafts (nothing is created until you approve, and approving here only marks the draft)</p>
+          <ul className="conn-list">
+            {drafts.map((d) => (
+              <li key={d.id} className="conn-card">
+                <textarea
+                  aria-label="Task draft text"
+                  rows={4}
+                  value={edits[d.id] ?? d.text}
+                  disabled={disabled}
+                  onChange={(e) => setEdits((x) => ({ ...x, [d.id]: e.target.value }))}
+                />
+                <br />
+                <button disabled={disabled || edits[d.id] === undefined || edits[d.id] === d.text} onClick={() => act(() => reviseTaskDraft(d.id, edits[d.id]), 'Draft updated.', () => setEdits((x) => { const { [d.id]: _, ...rest } = x; return rest }))}>Save edit</button>{' '}
+                <button disabled={disabled || (edits[d.id] !== undefined && edits[d.id] !== d.text)} onClick={() => act(() => approveTaskDraft(d.id, d.text), 'Draft approved.')}>Approve</button>{' '}
+                <button disabled={disabled} onClick={() => act(() => discardTaskDraft(d.id), 'Draft discarded.')}>Discard</button>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {note && <p role="status" className="mem-note">{note}</p>}
       <p className="mem-note">{meetingStatsText(status)}</p>

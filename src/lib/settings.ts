@@ -92,6 +92,7 @@ export type PublicSettings = {
   JARVIS_MEETINGS: string
   /** Days to keep saved minutes, 1 to 365. '' means the default (30). */
   JARVIS_MEETINGS_KEEP_DAYS: string
+  JARVIS_MEETINGS_SUMMARY: string
   /** Watch rules for the Watcher agent, or 'none'. '' means the default (none). */
   JARVIS_WATCHES: string
   /** '1' | '0' — the morning briefing answers "brief me" (plan 12, Q34). '' means the default (on). */

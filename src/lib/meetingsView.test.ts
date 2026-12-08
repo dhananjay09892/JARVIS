@@ -32,3 +32,24 @@ test('minutes rows and the Diagnostics line show counts only', () => {
   assert.match(line, /^idle · 2 saved · action items 3\/3 on the test call \(100% found, 100% right\)$/)
   assert.match(meetingStatsText({ enabled: true, saved: 0, capturing: { id: 'a', title: 'secret title', startedAt: 0, lines: 4 } }), /^capturing, 4 lines · 0 saved$/)
 })
+
+test('summary mode choices agree with the bridge setting', async () => {
+  const { parseSummaryMode, SUMMARY_MODE_LABELS } = await import('./meetingsView.ts')
+  const def = (REGISTRY as { id: string; options?: string[]; default?: string }[]).find((s) => s.id === 'JARVIS_MEETINGS_SUMMARY')!
+  assert.deepEqual(Object.keys(SUMMARY_MODE_LABELS), def.options)
+  assert.equal(def.default, 'off')
+  assert.equal(parseSummaryMode('cloud'), 'cloud')
+  assert.equal(parseSummaryMode('weird'), 'off')
+  assert.equal(parseSummaryMode(undefined), 'off')
+})
+
+test('speaker labels and usable lines', async () => {
+  const { speakerLabel, usableLine } = await import('./meetingsView.ts')
+  assert.equal(speakerLabel({ speaker: { name: ' Asha ' } }), 'Asha')
+  assert.equal(speakerLabel({ speaker: null }), 'Unknown')
+  assert.equal(speakerLabel(null), 'Unknown')
+  assert.equal(usableLine('  Ship  on Friday '), 'Ship on Friday')
+  assert.equal(usableLine('...'), null)
+  assert.equal(usableLine(''), null)
+  assert.equal(usableLine(5), null)
+})

@@ -72,3 +72,23 @@ export async function summariseMeeting({ segments, title, mode, brainIsLocal, re
     clearTimeout(timer)
   }
 }
+
+/**
+ * End a meeting and, if the summary setting allows, attach a model summary.
+ * The plain minutes are always made first and saved; the model step can only
+ * add a labelled extra, so a failure or refusal never loses the minutes.
+ * Returns the capture's own result, plus `summary: { ok, reason? }` when a
+ * summary was considered.
+ */
+export async function finishMeeting({ capture, id, mode, brainIsLocal = false, ask, timeoutMs }) {
+  const segments = capture.transcript(id)
+  const restricted = capture.isRestricted(id)
+  const ended = capture.end(id)
+  if (!ended.ok) return ended
+  if (parseSummaryMode(mode) === 'off') return ended
+  const result = await summariseMeeting({ segments: segments ?? [], title: ended.minutes.title, mode, brainIsLocal, restricted, ask, timeoutMs })
+  if (!result.ok) return { ...ended, summary: { ok: false, reason: result.reason } }
+  const saved = capture.setModelSummary(ended.minutes.id, result.summary)
+  if (!saved.ok) return { ...ended, summary: { ok: false, reason: 'The summary could not be saved.' } }
+  return { ...ended, minutes: { ...ended.minutes, modelSummary: result.summary }, summary: { ok: true } }
+}
