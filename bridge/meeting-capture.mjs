@@ -40,7 +40,7 @@ import { renameWithRetry } from './atomic-rename.mjs'
 import { redact } from './memory.mjs'
 import { settingsDir } from './settings.mjs'
 
-export const MEETING_SETTINGS = Object.freeze({ enabled: 'JARVIS_MEETINGS', keepDays: 'JARVIS_MEETINGS_KEEP_DAYS' })
+export const MEETING_SETTINGS = Object.freeze({ enabled: 'JARVIS_MEETINGS', keepDays: 'JARVIS_MEETINGS_KEEP_DAYS', summary: 'JARVIS_MEETINGS_SUMMARY' })
 export const MEETING_SETTING_IDS = Object.freeze(Object.values(MEETING_SETTINGS))
 
 export const NOTICE_ID = 'meeting-notice-1'
@@ -249,7 +249,7 @@ export function createMeetingCapture({ dir = null, enabled = () => false, keepDa
     },
 
     /** Start capturing. Needs the notice shown and the owner's confirmation. */
-    start({ noticeId, noticeShown, consentConfirmed, title, participants } = {}) {
+    start({ noticeId, noticeShown, consentConfirmed, title, participants, restricted } = {}) {
       if (enabled() !== true) return off()
       expireActive()
       if (active) return { ok: false, reason: 'A meeting is already being captured. End it first.' }
@@ -260,6 +260,7 @@ export function createMeetingCapture({ dir = null, enabled = () => false, keepDa
         id: randomUUID(),
         title: oneLine(title, MAX_TITLE) || 'Meeting',
         participants: names,
+        restricted: restricted === true,
         startedAt: now(),
         segments: [],
         chars: 0,
@@ -311,6 +312,12 @@ export function createMeetingCapture({ dir = null, enabled = () => false, keepDa
     transcript(id) {
       expireActive()
       return active && active.id === id ? active.segments.map((s) => ({ ...s })) : null
+    },
+
+    /** Whether the meeting being captured was marked restricted (its text never goes to a cloud brain). */
+    isRestricted(id) {
+      expireActive()
+      return active && active.id === id ? active.restricted === true : false
     },
 
     /** Attach a model-written summary (already filtered) to saved minutes, labelled as such. */

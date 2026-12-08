@@ -24,6 +24,8 @@ export interface ActionItem { id: string; text: string; owner?: string; due?: st
 export interface Minutes {
   id: string; title: string; startedAt: number; endedAt: number; speakers: string[]
   summary: string[]; decisions: string[]; actions: ActionItem[]
+  /** Written by a model, shown labelled; the plain `summary` above is always rule-made. */
+  modelSummary?: string
 }
 
 export interface Notice { id: string; text: string }
@@ -55,4 +57,30 @@ export function meetingStatsText(s: MeetingStatus | null | undefined): string {
   const a = s.accuracy
   if (a && a.recall !== null) parts.push(`action items ${a.actionsCaptured}/${a.actionsExpected} on the test call (${a.recall}% found, ${a.precision}% right)`)
   return parts.join(' · ')
+}
+
+export type SummaryMode = 'off' | 'local' | 'cloud'
+export const SUMMARY_MODE_LABELS: Record<SummaryMode, string> = {
+  off: 'Off: never ask a model',
+  local: 'Local: only a model on this computer',
+  cloud: 'Cloud: the cloud brain may read the lines (secrets removed)',
+}
+export const parseSummaryMode = (v: unknown): SummaryMode => (v === 'local' || v === 'cloud' ? v : 'off')
+
+/** The label on a model-written summary, so it is never mistaken for the plain minutes. */
+export const MODEL_SUMMARY_LABEL = 'Written by a model (check it against the notes)'
+
+/** Task drafts held for approval. Nothing here creates a task. */
+export interface TaskDraft { id: string; to: string; text: string; state?: string }
+
+/** The speaker label for one chunk of speech, from the bridge's /speaker/identify answer. */
+export function speakerLabel(reply: unknown): string {
+  const name = (reply as { speaker?: { name?: unknown } } | null)?.speaker?.name
+  return typeof name === 'string' && name.trim() ? name.trim().slice(0, 60) : 'Unknown'
+}
+
+/** Whether a transcribed chunk is worth sending as a line (not empty or a lone filler). */
+export function usableLine(text: unknown): string | null {
+  const t = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : ''
+  return t.length >= 2 && /[\p{L}\p{N}]/u.test(t) ? t : null
 }

@@ -379,6 +379,18 @@ const DEFS = [
     visibleIn: 'advanced',
   },
   {
+    id: 'JARVIS_MEETINGS_SUMMARY',
+    section: 'memory',
+    label: 'Model-written meeting summary',
+    help: 'When a meeting ends, also ask a model for a short summary, shown labelled as model-written next to the plain minutes. off: never asks a model. local: only a model that runs on this computer. cloud: the cloud brain may read the lines of a meeting (secrets are removed first); a meeting you marked restricted never goes to the cloud.',
+    type: 'enum',
+    options: ['off', 'local', 'cloud'],
+    default: 'off',
+    risk: 'sensitive',
+    apply: 'live',
+    visibleIn: 'advanced',
+  },
+  {
     id: 'JARVIS_CONTEXT_TIME',
     section: 'context',
     label: 'Date and time',
