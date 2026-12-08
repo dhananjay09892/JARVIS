@@ -159,6 +159,14 @@ export type PublicSettings = {
   WHATSAPP_VERIFY_TOKEN_set: boolean
   /** The most WhatsApp messages JARVIS sends in a day. '' means the default (100). */
   JARVIS_WHATSAPP_DAILY_CAP: string
+  /** '1' | '0' — the Signal channel over your own signal-cli REST API. '' means the default (off). */
+  JARVIS_SIGNAL: string
+  /** Whether the Signal number is saved. The number itself never reaches the page. */
+  SIGNAL_NUMBER_set: boolean
+  /** Whether the Signal API address is saved. The address itself never reaches the page. */
+  SIGNAL_API_URL_set: boolean
+  /** The most Signal messages JARVIS sends in a day. '' means the default (100). */
+  JARVIS_SIGNAL_DAILY_CAP: string
   /** 'N/min,M/day' per paired person. '' means the default (20/min,300/day). */
   JARVIS_CHANNEL_LIMITS: string
   setupDone: string
