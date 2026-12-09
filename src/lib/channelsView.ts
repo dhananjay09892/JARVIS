@@ -26,7 +26,7 @@ export type ChannelNumber = {
 }
 
 export type ChannelCardSpec = {
-  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp'
+  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal'
   title: string
   /** Per-channel on/off switch. */
   switchSetting: string
@@ -175,6 +175,32 @@ export const CHANNEL_CARDS: readonly ChannelCardSpec[] = [
     testName: (u) => (u ? `WhatsApp business "${u}"` : 'your WhatsApp number'),
     pairInstruction: (code) => `Send /pair ${code} to your business number from your own WhatsApp within 10 minutes.`,
     accountNoun: 'WhatsApp number',
+  },
+  {
+    id: 'signal',
+    title: 'Signal',
+    switchSetting: 'JARVIS_SIGNAL',
+    switchLabel: 'Use my Signal number',
+    secrets: [
+      { setting: 'SIGNAL_NUMBER', label: 'Signal number', placeholder: '+15551234567', plain: true },
+      { setting: 'SIGNAL_API_URL', label: 'Signal API address', placeholder: 'http://localhost:8080', plain: true },
+    ],
+    intro:
+      'Message JARVIS on Signal through a signal-cli REST API that you run yourself, with a Signal number you control (a second number is best). JARVIS never registers or links a number: you do that in signal-cli. The API address must be on this computer or your home network, and the API must run in normal or native mode, not json-rpc. Signal is end-to-end encrypted, but the API on this computer holds the messages.',
+    noPrivateNote: 'Over Signal JARVIS never sends answers from your mail, calendar or files, and never asks for approvals. Look in the app for those.',
+    numbers: [
+      {
+        setting: 'JARVIS_SIGNAL_DAILY_CAP',
+        label: 'Messages JARVIS may send per day',
+        fallback: '100',
+        pattern: /^[1-9]\d{0,4}$/,
+        hint: 'A whole number from 1 to 99999.',
+        per: 'day',
+      },
+    ],
+    testName: (u) => (u ? `Signal number ${u}` : 'your Signal number'),
+    pairInstruction: (code) => `Send /pair ${code} to the JARVIS Signal number from your own Signal account within 10 minutes.`,
+    accountNoun: 'Signal number',
   },
 ]
 
