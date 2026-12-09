@@ -180,3 +180,28 @@ test('WhatsApp card: four fields cleared together, no private answers, daily cap
   assert.equal(reg.pattern.source, cap.pattern.source)
   assert.equal(reg.default, cap.fallback)
 })
+
+test('Signal card: number and API address cleared together, no private answers, daily cap matches the registry', () => {
+  const signal = channelCard('signal')!
+  const fields = ['SIGNAL_NUMBER', 'SIGNAL_API_URL']
+  assert.deepEqual(signal.secrets.map((s) => s.setting), fields)
+  assert.deepEqual(clearPatch(signal), Object.fromEntries(fields.map((f) => [f, ''])))
+  assert.deepEqual(switchPatch(signal, true), { JARVIS_SIGNAL: '1' })
+  assert.deepEqual(privatePatch(signal, true), {}, 'nothing can turn private answers on for Signal')
+  assert.match(signal.noPrivateNote ?? '', /never sends answers from your mail/)
+  assert.match(signal.intro, /normal or native mode/)
+  assert.match(signal.pairInstruction('ABCD2345'), /\/pair ABCD2345/)
+  assert.equal(signal.testName!('+15551234567'), 'Signal number +15551234567')
+  assert.equal(signal.testName!(undefined), 'your Signal number')
+  assert.equal(tokenPatch(signal.secrets[1], ' http://localhost:8080 ')?.SIGNAL_API_URL, 'http://localhost:8080')
+  assert.equal(runningNote(true, { on: true, tokenSet: false }, signal), 'Needs both tokens.')
+
+  const cap = signal.numbers![0]
+  assert.equal(cap.per, 'day')
+  assert.deepEqual(numberPatch(cap, ' 25 '), { JARVIS_SIGNAL_DAILY_CAP: '25' })
+  assert.equal(numberPatch(cap, '0'), null)
+  assert.equal(usageNote({ cap: 100, sentToday: 3 }, cap.per), '3 of 100 messages sent today.')
+  const reg = (Array.isArray(REGISTRY) ? REGISTRY : Object.values(REGISTRY)).find((r: { id: string }) => r.id === cap.setting) as { pattern: RegExp; default: string }
+  assert.equal(reg.pattern.source, cap.pattern.source)
+  assert.equal(reg.default, cap.fallback)
+})
