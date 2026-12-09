@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  createMeetingCapture, minutesFrom, parseKeepDays, NOTICE_ID, MEETING_SETTINGS, MAX_SEGMENTS, MAX_ACTIVE_MS,
+  createMeetingCapture, minutesFrom, parseKeepDays, NOTICE_ID, NOTICE_TEXT, MEETING_SETTINGS, MAX_SEGMENTS, MAX_ACTIVE_MS,
 } from './meeting-capture.mjs'
 
 const OK = { noticeId: NOTICE_ID, noticeShown: true, consentConfirmed: true }
@@ -187,4 +187,9 @@ test('the minutes accuracy metric scores the labelled call, counts only', async 
   assert.equal(a.decisionsCaptured, 2)
   assert.ok(Object.values(a).every((v) => v === null || typeof v === 'number'), 'numbers only')
   assert.equal(minutesAccuracy({ segments: [], actions: [], decisions: [] }).recall, null)
+})
+
+test('the notice says the sound goes to a speech-to-text service and is then dropped', () => {
+  assert.match(NOTICE_TEXT, /speech-to-text service/)
+  assert.match(NOTICE_TEXT, /dropped/)
 })

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PublicSettings } from '../lib/settings'
-import { startMeetingMic, type MeetingMic } from '../lib/meetingMic'
+import { startMeetingMic, startMeetingSystemAudio, type MeetingMic } from '../lib/meetingMic'
 import {
   abandonMeeting, approveTaskDraft, canStart, discardTaskDraft, listTaskDrafts, makeTaskDraft, reviseTaskDraft,
   MODEL_SUMMARY_LABEL, SUMMARY_MODE_LABELS, parseSummaryMode, type SummaryMode, type TaskDraft, decideAction, deleteMinutes, endMeeting, forgetAllMinutes, getMeetingNotice, getMeetingStatus,
@@ -35,6 +35,7 @@ export function Meetings({ settings, busy, patchSetting }: {
   const [working, setWorking] = useState(false)
   const [restricted, setRestricted] = useState(false)
   const [useMic, setUseMic] = useState(true)
+  const [useSystem, setUseSystem] = useState(false)
   const [drafts, setDrafts] = useState<TaskDraft[]>([])
   const [edits, setEdits] = useState<Record<string, string>>({})
   const mic = useRef<MeetingMic | null>(null)
@@ -164,6 +165,11 @@ export function Meetings({ settings, busy, patchSetting }: {
                   </label>
                   <br />
                   <label>
+                    <input type="checkbox" checked={useSystem} disabled={disabled} onChange={(e) => setUseSystem(e.target.checked)} />{' '}
+                    Also listen to the call's sound (the far side, labelled "Far side"; you pick a screen or tab and tick "share audio"; the picture is not used; each few seconds are sent to speech-to-text, then dropped)
+                  </label>
+                  <br />
+                  <label>
                     <input type="checkbox" checked={restricted} disabled={disabled} onChange={(e) => setRestricted(e.target.checked)} />{' '}
                     Restricted: this meeting's text never goes to a cloud model
                   </label>
@@ -176,11 +182,18 @@ export function Meetings({ settings, busy, patchSetting }: {
                     disabled={disabled || !notice || !canStart({ enabled: on, noticeShown, consent, capturing: false })}
                     onClick={() => notice && act(async () => {
                       const r = await startMeeting(title, notice, restricted)
-                      if (r.ok && r.id && useMic) {
-                        try { mic.current = await startMeetingMic(r.id, undefined, setNote) } catch { setNote('The microphone could not be opened. Capture is running; lines can still be added through the bridge.') }
+                      if (r.ok && r.id && (useMic || useSystem)) {
+                        const parts: MeetingMic[] = []
+                        if (useMic) {
+                          try { parts.push(await startMeetingMic(r.id, undefined, setNote)) } catch { setNote('The microphone could not be opened. Capture is running; lines can still be added through the bridge.') }
+                        }
+                        if (useSystem) {
+                          try { parts.push(await startMeetingSystemAudio(r.id, undefined, setNote)) } catch { setNote("The call's sound could not be shared, so the far side is not captured.") }
+                        }
+                        if (parts.length) mic.current = { stop: async () => { await Promise.all(parts.map((p) => p.stop())) } }
                       }
                       return r
-                    }, 'Capture started.', () => { setNoticeShown(false); setConsent(false); setTitle(''); setRestricted(false) })}
+                    }, 'Capture started.', () => { setNoticeShown(false); setConsent(false); setTitle(''); setRestricted(false); setUseSystem(false) })}
                   >
                     Start
                   </button>{' '}
