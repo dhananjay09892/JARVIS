@@ -73,6 +73,16 @@ export const MODEL_SUMMARY_LABEL = 'Written by a model (check it against the not
 /** Task drafts held for approval. Nothing here creates a task. */
 export interface TaskDraft { id: string; to: string; text: string; state?: string }
 
+export type AudioSource = 'mic' | 'system'
+
+/** Label for the far side of a call (system sound is one source, so no speaker ID). */
+export const FAR_SIDE_LABEL = 'Far side'
+
+/** Who a line is from: the microphone uses speaker ID, call sound uses one fixed label. */
+export function sourceLabel(source: AudioSource, reply: unknown): string {
+  return source === 'system' ? FAR_SIDE_LABEL : speakerLabel(reply)
+}
+
 /** The speaker label for one chunk of speech, from the bridge's /speaker/identify answer. */
 export function speakerLabel(reply: unknown): string {
   const name = (reply as { speaker?: { name?: unknown } } | null)?.speaker?.name

@@ -53,3 +53,11 @@ test('speaker labels and usable lines', async () => {
   assert.equal(usableLine(''), null)
   assert.equal(usableLine(5), null)
 })
+
+test('call sound is labelled as the far side and never uses speaker ID', async () => {
+  const { sourceLabel, FAR_SIDE_LABEL } = await import('./meetingsView.ts')
+  assert.equal(sourceLabel('system', { speaker: { name: 'Asha' } }), FAR_SIDE_LABEL)
+  assert.equal(sourceLabel('system', null), 'Far side')
+  assert.equal(sourceLabel('mic', { speaker: { name: 'Asha' } }), 'Asha')
+  assert.equal(sourceLabel('mic', null), 'Unknown')
+})

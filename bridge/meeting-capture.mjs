@@ -46,7 +46,8 @@ export const MEETING_SETTING_IDS = Object.freeze(Object.values(MEETING_SETTINGS)
 export const NOTICE_ID = 'meeting-notice-1'
 export const NOTICE_TEXT =
   'JARVIS is about to listen to this meeting and turn what is said into a written transcript, ' +
-  'then into minutes. The sound itself is not kept. Some places require everyone on the call ' +
+  'then into minutes. The sound itself is not kept, but every few seconds of it are sent to a ' +
+  'speech-to-text service to be turned into words, and then dropped. Some places require everyone on the call ' +
   'to agree to being recorded or transcribed. Tell the others now, and only start when they ' +
   'know. You are responsible for checking the rules that apply to you.'
 
