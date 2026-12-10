@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  createMeetingCapture, minutesFrom, parseKeepDays, NOTICE_ID, NOTICE_TEXT, MEETING_SETTINGS, MAX_SEGMENTS, MAX_ACTIVE_MS,
+  createMeetingCapture, minutesFrom, parseKeepDays, NOTICE_ID, NOTICE_TEXT, MEETING_SETTINGS, MAX_SEGMENTS, MAX_ACTIVE_MS, NOTICE_ID_LOCAL, NOTICE_TEXT_LOCAL,
 } from './meeting-capture.mjs'
 
 const OK = { noticeId: NOTICE_ID, noticeShown: true, consentConfirmed: true }
@@ -192,4 +192,24 @@ test('the minutes accuracy metric scores the labelled call, counts only', async 
 test('the notice says the sound goes to a speech-to-text service and is then dropped', () => {
   assert.match(NOTICE_TEXT, /speech-to-text service/)
   assert.match(NOTICE_TEXT, /dropped/)
+})
+
+test('with speech-to-text on this computer the notice says no audio leaves it, and only that notice starts capture', () => {
+  let mode = 'cloud'
+  const mc = make({ sttMode: () => mode })
+  assert.equal(mc.notice().id, NOTICE_ID)
+  mode = 'local'
+  assert.equal(mc.notice().id, NOTICE_ID_LOCAL)
+  assert.match(NOTICE_TEXT_LOCAL, /no audio is sent/)
+  assert.doesNotMatch(NOTICE_TEXT_LOCAL, /speech-to-text service/)
+  assert.match(NOTICE_TEXT_LOCAL, /agree/)
+  assert.equal(mc.start(OK).needs, 'notice', 'the cloud notice is not enough once local is chosen')
+  assert.equal(mc.start({ ...OK, noticeId: NOTICE_ID_LOCAL }).ok, true)
+  mc.abandon()
+  mode = 'cloud'
+  assert.equal(mc.start({ ...OK, noticeId: NOTICE_ID_LOCAL }).needs, 'notice', 'and the local notice does not cover the cloud')
+})
+
+test('the speech-to-text setting is named', () => {
+  assert.equal(MEETING_SETTINGS.stt, 'JARVIS_MEETINGS_STT')
 })

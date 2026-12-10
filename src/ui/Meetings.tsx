@@ -3,7 +3,7 @@ import type { PublicSettings } from '../lib/settings'
 import { startMeetingMic, startMeetingSystemAudio, type MeetingMic } from '../lib/meetingMic'
 import {
   abandonMeeting, approveTaskDraft, canStart, discardTaskDraft, listTaskDrafts, makeTaskDraft, reviseTaskDraft,
-  MODEL_SUMMARY_LABEL, SUMMARY_MODE_LABELS, parseSummaryMode, type SummaryMode, type TaskDraft, decideAction, deleteMinutes, endMeeting, forgetAllMinutes, getMeetingNotice, getMeetingStatus,
+  MODEL_SUMMARY_LABEL, STT_MODE_LABELS, SUMMARY_MODE_LABELS, getSttInfo, localSttProblem, parseSttMode, parseSummaryMode, type SttInfo, type SttMode, type SummaryMode, type TaskDraft, decideAction, deleteMinutes, endMeeting, forgetAllMinutes, getMeetingNotice, getMeetingStatus,
   getMinutes, keepDaysProblem, listMinutes, meetingStatsText, minutesRowText, startMeeting,
   type MeetingStatus, type Minutes, type MinutesRow, type Notice,
 } from '../lib/meetings'
@@ -39,9 +39,11 @@ export function Meetings({ settings, busy, patchSetting }: {
   const [drafts, setDrafts] = useState<TaskDraft[]>([])
   const [edits, setEdits] = useState<Record<string, string>>({})
   const mic = useRef<MeetingMic | null>(null)
+  const [sttInfo, setSttInfo] = useState<SttInfo | null>(null)
 
   const on = (settings?.JARVIS_MEETINGS ?? '0') === '1'
   const keep = settings?.JARVIS_MEETINGS_KEEP_DAYS || '30'
+  const sttMode: SttMode = parseSttMode(settings?.JARVIS_MEETINGS_STT)
   const summaryMode: SummaryMode = parseSummaryMode(settings?.JARVIS_MEETINGS_SUMMARY)
   const capturing = status?.capturing ?? null
   // The microphone is released whenever this screen goes away.
@@ -50,6 +52,7 @@ export function Meetings({ settings, busy, patchSetting }: {
 
   const load = useCallback(() => {
     getMeetingStatus().then(setStatus).catch(() => setStatus(null))
+    getSttInfo().then(setSttInfo).catch(() => setSttInfo(null))
     listMinutes().then(setRows).catch(() => setRows([]))
     listTaskDrafts().then(setDrafts).catch(() => setDrafts([]))
   }, [])
@@ -124,6 +127,21 @@ export function Meetings({ settings, busy, patchSetting }: {
 
           <p>
             <label>
+              Speech-to-text{' '}
+              <select
+                value={sttMode}
+                disabled={disabled || !!capturing}
+                aria-label="Meeting speech-to-text"
+                onChange={(e) => { setNoticeShown(false); void patchSetting({ JARVIS_MEETINGS_STT: e.target.value }).then(load) }}
+              >
+                {(Object.keys(STT_MODE_LABELS) as SttMode[]).map((m) => <option key={m} value={m}>{STT_MODE_LABELS[m]}</option>)}
+              </select>
+            </label>
+            {sttMode === 'local' && localSttProblem(sttInfo) && <span className="mem-note"> {localSttProblem(sttInfo)}</span>}
+          </p>
+
+          <p>
+            <label>
               Model-written summary{' '}
               <select
                 value={summaryMode}
@@ -179,16 +197,16 @@ export function Meetings({ settings, busy, patchSetting }: {
                     <input type="text" value={title} maxLength={120} placeholder="Meeting" disabled={disabled} onChange={(e) => setTitle(e.target.value)} />
                   </label>{' '}
                   <button
-                    disabled={disabled || !notice || !canStart({ enabled: on, noticeShown, consent, capturing: false })}
+                    disabled={disabled || !notice || (sttMode === 'local' && !!localSttProblem(sttInfo)) || !canStart({ enabled: on, noticeShown, consent, capturing: false })}
                     onClick={() => notice && act(async () => {
                       const r = await startMeeting(title, notice, restricted)
                       if (r.ok && r.id && (useMic || useSystem)) {
                         const parts: MeetingMic[] = []
                         if (useMic) {
-                          try { parts.push(await startMeetingMic(r.id, undefined, setNote)) } catch { setNote('The microphone could not be opened. Capture is running; lines can still be added through the bridge.') }
+                          try { parts.push(await startMeetingMic(r.id, undefined, setNote, sttMode)) } catch { setNote('The microphone could not be opened. Capture is running; lines can still be added through the bridge.') }
                         }
                         if (useSystem) {
-                          try { parts.push(await startMeetingSystemAudio(r.id, undefined, setNote)) } catch { setNote("The call's sound could not be shared, so the far side is not captured.") }
+                          try { parts.push(await startMeetingSystemAudio(r.id, undefined, setNote, sttMode)) } catch { setNote("The call's sound could not be shared, so the far side is not captured.") }
                         }
                         if (parts.length) mic.current = { stop: async () => { await Promise.all(parts.map((p) => p.stop())) } }
                       }

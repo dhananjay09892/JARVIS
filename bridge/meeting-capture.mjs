@@ -40,7 +40,7 @@ import { renameWithRetry } from './atomic-rename.mjs'
 import { redact } from './memory.mjs'
 import { settingsDir } from './settings.mjs'
 
-export const MEETING_SETTINGS = Object.freeze({ enabled: 'JARVIS_MEETINGS', keepDays: 'JARVIS_MEETINGS_KEEP_DAYS', summary: 'JARVIS_MEETINGS_SUMMARY' })
+export const MEETING_SETTINGS = Object.freeze({ enabled: 'JARVIS_MEETINGS', keepDays: 'JARVIS_MEETINGS_KEEP_DAYS', summary: 'JARVIS_MEETINGS_SUMMARY', stt: 'JARVIS_MEETINGS_STT' })
 export const MEETING_SETTING_IDS = Object.freeze(Object.values(MEETING_SETTINGS))
 
 export const NOTICE_ID = 'meeting-notice-1'
@@ -48,6 +48,15 @@ export const NOTICE_TEXT =
   'JARVIS is about to listen to this meeting and turn what is said into a written transcript, ' +
   'then into minutes. The sound itself is not kept, but every few seconds of it are sent to a ' +
   'speech-to-text service to be turned into words, and then dropped. Some places require everyone on the call ' +
+  'to agree to being recorded or transcribed. Tell the others now, and only start when they ' +
+  'know. You are responsible for checking the rules that apply to you.'
+
+/** The notice when speech-to-text runs on this computer: no audio leaves it. */
+export const NOTICE_ID_LOCAL = 'meeting-notice-local-1'
+export const NOTICE_TEXT_LOCAL =
+  'JARVIS is about to listen to this meeting and turn what is said into a written transcript, ' +
+  'then into minutes. The sound itself is not kept. It is turned into words by a program on this ' +
+  'computer and then dropped, so no audio is sent to any service. Some places require everyone on the call ' +
   'to agree to being recorded or transcribed. Tell the others now, and only start when they ' +
   'know. You are responsible for checking the rules that apply to you.'
 
@@ -198,9 +207,10 @@ export function minutesAccuracy(call) {
  * @param {string | null} [o.dir] where minutes are kept; null keeps them in memory (tests)
  * @param {() => boolean} [o.enabled]
  * @param {() => number} [o.keepDays]
+ * @param {() => 'cloud' | 'local'} [o.sttMode] where speech is turned into words; decides which notice has to be shown
  * @param {() => number} [o.now]
  */
-export function createMeetingCapture({ dir = null, enabled = () => false, keepDays = () => DEFAULT_KEEP_DAYS, now = () => Date.now(), log = console } = {}) {
+export function createMeetingCapture({ dir = null, enabled = () => false, keepDays = () => DEFAULT_KEEP_DAYS, sttMode = () => 'cloud', now = () => Date.now(), log = console } = {}) {
   const file = dir ? join(dir, 'minutes.json') : null
   /** @type {Map<string, object>} */
   let minutes = new Map()
@@ -241,7 +251,7 @@ export function createMeetingCapture({ dir = null, enabled = () => false, keepDa
   const off = () => ({ ok: false, reason: 'Meeting capture is switched off.' })
 
   return {
-    notice: () => ({ id: NOTICE_ID, text: NOTICE_TEXT }),
+    notice: () => (sttMode() === 'local' ? { id: NOTICE_ID_LOCAL, text: NOTICE_TEXT_LOCAL } : { id: NOTICE_ID, text: NOTICE_TEXT }),
 
     status() {
       expireActive()
@@ -254,7 +264,7 @@ export function createMeetingCapture({ dir = null, enabled = () => false, keepDa
       if (enabled() !== true) return off()
       expireActive()
       if (active) return { ok: false, reason: 'A meeting is already being captured. End it first.' }
-      if (noticeId !== NOTICE_ID || noticeShown !== true) return { ok: false, reason: 'The recording notice has to be shown first.', needs: 'notice' }
+      if (noticeId !== (sttMode() === 'local' ? NOTICE_ID_LOCAL : NOTICE_ID) || noticeShown !== true) return { ok: false, reason: 'The recording notice has to be shown first.', needs: 'notice' }
       if (consentConfirmed !== true) return { ok: false, reason: 'Confirm that everyone on the call knows and agrees before capture starts.', needs: 'consent' }
       const names = (Array.isArray(participants) ? participants : []).map((p) => oneLine(p, MAX_NAME)).filter(Boolean).slice(0, MAX_PARTICIPANTS)
       active = {

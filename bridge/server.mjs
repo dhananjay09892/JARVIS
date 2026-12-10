@@ -48,6 +48,7 @@ import { createMeetingBriefs, createFollowUps } from './meeting-briefs.mjs'
 import { createTaskDrafts } from './meeting-tasks.mjs'
 import { finishMeeting } from './meeting-summary.mjs'
 import { createMeetingCapture, defaultMeetingsDir, minutesAccuracy, parseKeepDays, MEETING_SETTINGS } from './meeting-capture.mjs'
+import { localSttStatus, parseSttMode, transcribeLocal, MAX_PCM_BYTES } from './meeting-stt.mjs'
 import { LABELLED_CALL } from './meeting-selfcheck.mjs'
 import { wrapUntrusted } from './untrusted.mjs'
 import { createAgentDrafter } from './agent-drafts.mjs'
@@ -1979,6 +1980,26 @@ const handleRequest = async (req, res) => {
       res.writeHead(403, cors)
       return res.end('forbidden')
     }
+    if (req.method === 'GET' && path === '/meetings/stt') return json(200, { mode: parseSttMode(setting(MEETING_SETTINGS.stt)), local: localSttStatus(settingsDir()) })
+    // Speech-to-text on this computer: raw 16 kHz mono 16-bit PCM in, words out.
+    // Only while a meeting is being captured and the owner chose local; the sound
+    // goes to a program on this computer and nowhere else.
+    if (req.method === 'POST' && path === '/meetings/stt') {
+      if (!meetingsOn() || killSwitch.isFrozen() || !meetingCapture().status().capturing) return json(409, { ok: false, reason: 'No meeting is being captured.' })
+      if (parseSttMode(setting(MEETING_SETTINGS.stt)) !== 'local') return json(409, { ok: false, reason: 'Speech-to-text on this computer is not switched on.' })
+      const language = requestUrl.searchParams.get('language')
+      if (language != null && !['eng', 'guj', 'hin'].includes(language)) return json(400, { ok: false, reason: 'unsupported speech language' })
+      const parts = []
+      let size = 0
+      for await (const chunk of req) {
+        size += chunk.length
+        if (size > MAX_PCM_BYTES) { req.destroy(); return json(413, { ok: false, reason: 'audio too large' }) }
+        parts.push(chunk)
+      }
+      const out = await transcribeLocal(Buffer.concat(parts), { settingsFolder: settingsDir(), language: language ?? undefined })
+      if (out.ok) return json(200, { ok: true, text: out.text })
+      return json(out.code === 'unavailable' ? 503 : 500, { ok: false, reason: out.reason })
+    }
     if (req.method === 'GET' && path === '/meetings') return json(200, { minutes: meetingsOn() || meetingStore ? meetingCapture().list() : [] })
     if (req.method === 'GET' && path.startsWith('/meetings/minutes/')) {
       const m = meetingCapture().get(decodeURIComponent(path.slice('/meetings/minutes/'.length)))
@@ -3181,6 +3202,7 @@ const meetingCapture = () => (meetingStore ??= createMeetingCapture({
   dir: defaultMeetingsDir(),
   enabled: () => meetingsOn() && !killSwitch.isFrozen(),
   keepDays: () => parseKeepDays(setting(MEETING_SETTINGS.keepDays)),
+  sttMode: () => parseSttMode(setting(MEETING_SETTINGS.stt)),
 }))
 
 /**

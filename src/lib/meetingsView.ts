@@ -67,6 +67,26 @@ export const SUMMARY_MODE_LABELS: Record<SummaryMode, string> = {
 }
 export const parseSummaryMode = (v: unknown): SummaryMode => (v === 'local' || v === 'cloud' ? v : 'off')
 
+export type SttMode = 'cloud' | 'local'
+export const STT_MODE_LABELS: Record<SttMode, string> = {
+  cloud: 'Cloud: every few seconds of sound go to the speech-to-text service, then are dropped',
+  local: 'On this computer: no audio leaves it (needs a program and model installed)',
+}
+export const parseSttMode = (v: unknown): SttMode => (v === 'local' ? 'local' : 'cloud')
+
+/** The bridge's answer about on-computer speech-to-text. */
+export interface SttInfo { mode: SttMode; local: { available: boolean; folder: string; reason?: string } }
+
+/** Why the on-computer option cannot be chosen or used yet, or null when it can. */
+export const localSttProblem = (info: SttInfo | null): string | null =>
+  !info ? 'Could not check for speech-to-text on this computer.' : info.local.available ? null : (info.local.reason ?? 'Speech-to-text on this computer is not installed.')
+
+/** Where one piece of meeting sound is sent to become words, and in what form. */
+export function sttRequest(mode: SttMode, blob: { type: string }, pcm: Uint8Array | null): { path: string; contentType: string } | null {
+  if (mode === 'local') return pcm ? { path: '/meetings/stt', contentType: 'application/octet-stream' } : null
+  return { path: '/stt', contentType: blob.type || 'audio/webm' }
+}
+
 /** The label on a model-written summary, so it is never mistaken for the plain minutes. */
 export const MODEL_SUMMARY_LABEL = 'Written by a model (check it against the notes)'
 
