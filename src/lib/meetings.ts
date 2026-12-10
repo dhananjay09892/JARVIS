@@ -1,5 +1,5 @@
 import { BRIDGE_HTTP_URL } from '../config'
-import type { MeetingStatus, Minutes, MinutesRow, Notice, TaskDraft } from './meetingsView'
+import type { MeetingStatus, Minutes, MinutesRow, Notice, SttInfo, TaskDraft } from './meetingsView'
 
 export * from './meetingsView'
 
@@ -31,6 +31,7 @@ async function post(path: string, body: object = {}): Promise<Result> {
 
 export const getMeetingStatus = () => get<MeetingStatus>('/meetings/status')
 export const getMeetingNotice = () => get<Notice>('/meetings/notice')
+export const getSttInfo = () => get<SttInfo>('/meetings/stt')
 export const listMinutes = async () => (await get<{ minutes: MinutesRow[] }>('/meetings')).minutes
 export const getMinutes = (id: string) => get<Minutes>(`/meetings/minutes/${encodeURIComponent(id)}`)
 

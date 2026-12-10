@@ -61,3 +61,19 @@ test('call sound is labelled as the far side and never uses speaker ID', async (
   assert.equal(sourceLabel('mic', { speaker: { name: 'Asha' } }), 'Asha')
   assert.equal(sourceLabel('mic', null), 'Unknown')
 })
+
+test('speech-to-text choices agree with the bridge setting and route each piece', async () => {
+  const { parseSttMode, STT_MODE_LABELS, sttRequest, localSttProblem } = await import('./meetingsView.ts')
+  const def = (REGISTRY as { id: string; options?: string[]; default?: string }[]).find((s) => s.id === 'JARVIS_MEETINGS_STT')!
+  assert.deepEqual(Object.keys(STT_MODE_LABELS), def.options)
+  assert.equal(def.default, 'cloud')
+  assert.equal(parseSttMode('local'), 'local')
+  assert.equal(parseSttMode('x'), 'cloud')
+  assert.deepEqual(sttRequest('cloud', { type: 'audio/ogg' }, null), { path: '/stt', contentType: 'audio/ogg' })
+  assert.equal(sttRequest('cloud', { type: '' }, null)?.contentType, 'audio/webm')
+  assert.deepEqual(sttRequest('local', { type: 'audio/webm' }, new Uint8Array(4)), { path: '/meetings/stt', contentType: 'application/octet-stream' })
+  assert.equal(sttRequest('local', { type: 'audio/webm' }, null), null, 'never falls back to the cloud when the sound cannot be read')
+  assert.equal(localSttProblem({ mode: 'local', local: { available: true, folder: '/f' } }), null)
+  assert.match(localSttProblem({ mode: 'local', local: { available: false, folder: '/f', reason: 'Put model.bin in /f' } }) ?? '', /model\.bin/)
+  assert.match(localSttProblem(null) ?? '', /Could not check/)
+})

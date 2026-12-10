@@ -391,6 +391,18 @@ const DEFS = [
     visibleIn: 'advanced',
   },
   {
+    id: 'JARVIS_MEETINGS_STT',
+    section: 'memory',
+    label: 'Meeting speech-to-text',
+    help: 'Where a meeting\'s sound is turned into words. cloud: every few seconds go to the speech-to-text service and are then dropped. local: a program on this computer does it and no audio leaves it; needs whisper-cli and model.bin in the local-stt folder of the JARVIS settings folder.',
+    type: 'enum',
+    options: ['cloud', 'local'],
+    default: 'cloud',
+    risk: 'sensitive',
+    apply: 'live',
+    visibleIn: 'advanced',
+  },
+  {
     id: 'JARVIS_CONTEXT_TIME',
     section: 'context',
     label: 'Date and time',
