@@ -1,11 +1,11 @@
 import { BRIDGE_HTTP_URL } from '../config'
-import type { MeetingStatus, Minutes, MinutesRow, Notice, SttInfo, TaskDraft } from './meetingsView'
+import type { BriefView, FollowUpDraft, MeetingStatus, Minutes, MinutesRow, Notice, SttInfo, TaskDraft } from './meetingsView'
 
 export * from './meetingsView'
 
 /** Settings → Meetings: the page's side of the bridge's /meetings routes. */
 
-type Result = { ok: boolean; reason?: string; needs?: string; id?: string; minutes?: Minutes; summary?: { ok: boolean; reason?: string }; draft?: TaskDraft; kept?: boolean; lines?: number }
+type Result = { ok: boolean; reason?: string; needs?: string; id?: string; minutes?: Minutes; summary?: { ok: boolean; reason?: string }; draft?: TaskDraft | FollowUpDraft; kept?: boolean; lines?: number }
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(`${BRIDGE_HTTP_URL}${path}`, { signal: AbortSignal.timeout(5000) })
@@ -50,3 +50,10 @@ export const makeTaskDraft = (minutesId: string, actionId: string) => post('task
 export const reviseTaskDraft = (id: string, text: string) => post('taskdraft/revise', { id, text })
 export const approveTaskDraft = (id: string, text: string) => post('taskdraft/approve', { id, text })
 export const discardTaskDraft = (id: string) => post('taskdraft/discard', { id })
+
+export const listBriefs = async () => (await get<{ briefs: BriefView[] }>('/meetings/briefs')).briefs
+export const listFollowUps = async () => (await get<{ drafts: FollowUpDraft[] }>('/meetings/followups')).drafts
+export const makeFollowUp = (minutesId: string) => post('followup', { minutesId })
+export const reviseFollowUp = (id: string, text: string) => post('followup/revise', { id, text })
+export const approveFollowUp = (id: string, text: string) => post('followup/approve', { id, text })
+export const discardFollowUp = (id: string) => post('followup/discard', { id })

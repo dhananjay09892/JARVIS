@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PublicSettings } from '../lib/settings'
 import { startMeetingMic, startMeetingSystemAudio, type MeetingMic } from '../lib/meetingMic'
 import {
-  abandonMeeting, approveTaskDraft, canStart, discardTaskDraft, listTaskDrafts, makeTaskDraft, reviseTaskDraft,
+  abandonMeeting, approveFollowUp, approveTaskDraft, briefHeading, discardFollowUp, followUpStateText, listBriefs, listFollowUps, makeFollowUp, reviseFollowUp, type BriefView, type FollowUpDraft, canStart, discardTaskDraft, listTaskDrafts, makeTaskDraft, reviseTaskDraft,
   MODEL_SUMMARY_LABEL, STT_MODE_LABELS, SUMMARY_MODE_LABELS, getSttInfo, localSttProblem, parseSttMode, parseSummaryMode, type SttInfo, type SttMode, type SummaryMode, type TaskDraft, decideAction, deleteMinutes, endMeeting, forgetAllMinutes, getMeetingNotice, getMeetingStatus,
   getMinutes, keepDaysProblem, listMinutes, meetingStatsText, minutesRowText, startMeeting,
   type MeetingStatus, type Minutes, type MinutesRow, type Notice,
@@ -38,6 +38,8 @@ export function Meetings({ settings, busy, patchSetting }: {
   const [useSystem, setUseSystem] = useState(false)
   const [drafts, setDrafts] = useState<TaskDraft[]>([])
   const [edits, setEdits] = useState<Record<string, string>>({})
+  const [briefs, setBriefs] = useState<BriefView[]>([])
+  const [followUps, setFollowUps] = useState<FollowUpDraft[]>([])
   const mic = useRef<MeetingMic | null>(null)
   const [sttInfo, setSttInfo] = useState<SttInfo | null>(null)
 
@@ -55,6 +57,8 @@ export function Meetings({ settings, busy, patchSetting }: {
     getSttInfo().then(setSttInfo).catch(() => setSttInfo(null))
     listMinutes().then(setRows).catch(() => setRows([]))
     listTaskDrafts().then(setDrafts).catch(() => setDrafts([]))
+    listBriefs().then(setBriefs).catch(() => setBriefs([]))
+    listFollowUps().then(setFollowUps).catch(() => setFollowUps([]))
   }, [])
   useEffect(load, [load, on])
   useEffect(() => {
@@ -244,6 +248,7 @@ export function Meetings({ settings, busy, patchSetting }: {
               {open.summary.length > 0 && (<><p className="mem-note">Summary</p><ul>{open.summary.map((s, i) => <li key={i}>{s}</li>)}</ul></>)}
               {open.modelSummary && (<><p className="mem-note">{MODEL_SUMMARY_LABEL}</p><p>{open.modelSummary}</p></>)}
               {open.decisions.length > 0 && (<><p className="mem-note">Decisions</p><ul>{open.decisions.map((s, i) => <li key={i}>{s}</li>)}</ul></>)}
+              <button disabled={disabled} onClick={() => act(() => makeFollowUp(open.id), 'A follow-up draft is waiting below. Nothing was sent.')}>Draft a follow-up</button>
               <p className="mem-note">Action items (approving only marks them; nothing is created or sent)</p>
               {open.actions.length === 0 && <p>None found.</p>}
               <ul>
@@ -283,6 +288,42 @@ export function Meetings({ settings, busy, patchSetting }: {
                 <button disabled={disabled || edits[d.id] === undefined || edits[d.id] === d.text} onClick={() => act(() => reviseTaskDraft(d.id, edits[d.id]), 'Draft updated.', () => setEdits((x) => { const { [d.id]: _, ...rest } = x; return rest }))}>Save edit</button>{' '}
                 <button disabled={disabled || (edits[d.id] !== undefined && edits[d.id] !== d.text)} onClick={() => act(() => approveTaskDraft(d.id, d.text), 'Draft approved.')}>Approve</button>{' '}
                 <button disabled={disabled} onClick={() => act(() => discardTaskDraft(d.id), 'Draft discarded.')}>Discard</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {on && briefs.length > 0 && (
+        <div role="region" aria-label="Upcoming meeting briefs">
+          <p className="mem-note">Upcoming meetings (a short brief for each, made from your calendar, mail and earlier minutes)</p>
+          <ul className="conn-list">
+            {briefs.map((b, i) => (
+              <li key={`${b.title}-${b.start ?? i}`} className="conn-card">
+                <strong>{briefHeading(b)}</strong>
+                <p>{b.text}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {on && followUps.length > 0 && (
+        <div role="region" aria-label="Follow-up drafts">
+          <p className="mem-note">Follow-up drafts (approving marks the text you saw; nothing is sent from this screen)</p>
+          <ul className="conn-list">
+            {followUps.map((d) => (
+              <li key={d.id} className="conn-card">
+                <span className="mem-note">To: {d.to}</span>
+                <textarea
+                  aria-label="Follow-up draft text"
+                  rows={8}
+                  value={edits[d.id] ?? d.text}
+                  disabled={disabled}
+                  onChange={(e) => setEdits((x) => ({ ...x, [d.id]: e.target.value }))}
+                />
+                <p className="mem-note">{followUpStateText(d.state)}</p>
+                <button disabled={disabled || edits[d.id] === undefined || edits[d.id] === d.text} onClick={() => act(() => reviseFollowUp(d.id, edits[d.id]), 'Draft updated.', () => setEdits((x) => { const { [d.id]: _, ...rest } = x; return rest }))}>Save edit</button>{' '}
+                <button disabled={disabled || d.state === 'approved' || (edits[d.id] !== undefined && edits[d.id] !== d.text)} onClick={() => act(() => approveFollowUp(d.id, d.text), 'Draft approved. Nothing was sent.')}>Approve</button>{' '}
+                <button disabled={disabled} onClick={() => act(() => discardFollowUp(d.id), 'Draft discarded.')}>Discard</button>
               </li>
             ))}
           </ul>
