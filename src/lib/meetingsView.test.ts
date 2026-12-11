@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { canStart, keepDaysProblem, meetingStatsText, minutesRowText } from './meetingsView.ts'
+import { briefHeading, followUpStateText, canStart, keepDaysProblem, meetingStatsText, minutesRowText } from './meetingsView.ts'
 // @ts-expect-error plain JS bridge module, no type declarations
 import { REGISTRY } from '../../bridge/settings-registry.mjs'
 // @ts-expect-error plain JS bridge module, no type declarations
@@ -76,4 +76,19 @@ test('speech-to-text choices agree with the bridge setting and route each piece'
   assert.equal(localSttProblem({ mode: 'local', local: { available: true, folder: '/f' } }), null)
   assert.match(localSttProblem({ mode: 'local', local: { available: false, folder: '/f', reason: 'Put model.bin in /f' } }) ?? '', /model\.bin/)
   assert.match(localSttProblem(null) ?? '', /Could not check/)
+})
+
+test('brief headings say when a meeting starts', () => {
+  const now = 1_000_000_000
+  assert.equal(briefHeading({ title: 'Sync', start: now + 10 * 60_000 }, now), 'Sync · in 10 min')
+  assert.equal(briefHeading({ title: 'Sync', start: now - 60_000 }, now), 'Sync · now')
+  assert.equal(briefHeading({ title: 'Sync', start: now + 90 * 60_000 }, now), 'Sync · in 1.5 h')
+  assert.equal(briefHeading({ title: 'Sync', start: null }, now), 'Sync')
+})
+
+test('follow-up states never claim a message was sent unless it was', () => {
+  assert.match(followUpStateText('pending'), /Waiting/)
+  assert.match(followUpStateText(undefined), /Waiting/)
+  assert.match(followUpStateText('approved'), /not sent/)
+  assert.equal(followUpStateText('sent'), 'Sent.')
 })

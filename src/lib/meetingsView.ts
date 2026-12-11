@@ -114,3 +114,24 @@ export function usableLine(text: unknown): string | null {
   const t = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim() : ''
   return t.length >= 2 && /[\p{L}\p{N}]/u.test(t) ? t : null
 }
+
+/** An upcoming meeting's brief, as the bridge's /meetings/briefs route returns it. */
+export interface BriefView { title: string; start: number | null; attendees: { name: string }[]; talkingPoints: string[]; text: string }
+
+/** A follow-up draft held in the draft gate. Approving marks it; nothing here sends. */
+export interface FollowUpDraft { id: string; to: string; text: string; state?: string }
+
+/** One line for a brief in the list: the title and when it starts. */
+export function briefHeading(b: Pick<BriefView, 'title' | 'start'>, now: number = Date.now()): string {
+  if (typeof b.start !== 'number' || !Number.isFinite(b.start)) return b.title
+  const mins = Math.round((b.start - now) / 60_000)
+  const when = mins <= 0 ? 'now' : mins < 60 ? `in ${mins} min` : `in ${Math.round(mins / 6) / 10} h`
+  return `${b.title} · ${when}`
+}
+
+/** What a follow-up draft's state means to the owner, in plain words. */
+export function followUpStateText(state: string | undefined): string {
+  if (state === 'approved') return 'Approved. It is not sent anywhere until a policy-checked channel is connected.'
+  if (state === 'sent') return 'Sent.'
+  return 'Waiting for your approval.'
+}
