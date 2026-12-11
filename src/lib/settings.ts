@@ -169,6 +169,14 @@ export type PublicSettings = {
   SIGNAL_API_URL_set: boolean
   /** The most Signal messages JARVIS sends in a day. '' means the default (100). */
   JARVIS_SIGNAL_DAILY_CAP: string
+  /** '1' | '0' — iMessage through a BlueBubbles server you run. '' means the default (off). */
+  JARVIS_BLUEBUBBLES: string
+  /** Whether the BlueBubbles server address is saved. The address itself never reaches the page. */
+  BLUEBUBBLES_URL_set: boolean
+  /** Whether the BlueBubbles password is saved. The password itself never reaches the page. */
+  BLUEBUBBLES_PASSWORD_set: boolean
+  /** The most iMessages JARVIS sends in a day. '' means the default (100). */
+  JARVIS_BLUEBUBBLES_DAILY_CAP: string
   /** 'N/min,M/day' per paired person. '' means the default (20/min,300/day). */
   JARVIS_CHANNEL_LIMITS: string
   setupDone: string

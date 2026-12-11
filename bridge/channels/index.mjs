@@ -33,6 +33,7 @@ export const ADAPTERS = Object.freeze({
   email: () => import('./email.mjs'),
   whatsapp: () => import('./whatsapp.mjs'),
   signal: () => import('./signal.mjs'),
+  bluebubbles: () => import('./bluebubbles.mjs'),
 })
 
 export const REPLIES = Object.freeze({
