@@ -20,7 +20,7 @@ function sample(def) {
   if (def.type === 'enum') return def.options.find((o) => o !== def.default)
   if (def.type === 'boolean') return def.default === '1' ? '0' : '1'
   if (def.type === 'secret') {
-    const v = ['test-secret-1234567890', 'sk-ant-test-secret-1234567890', '123456789:AAHfakeTokenForTestsOnly_abcdefghijklmn', ['xoxb', '1234567890', 'fakeTokenForTestsOnly'].join('-'), ['xapp', '1', 'A0FAKE', '1234567890', 'fakeTokenForTestsOnly'].join('-'), `AC${'1234abcd'.repeat(4)}`, ['MTIzNDU2Nzg5MDEyMzQ1Njc4OQ', 'GabcDe', 'fakeTokenForTestsOnly_0123456789'].join('.'), '0123456789abcdef0123456789abcdef', '+15551234567', 'http://localhost:8080', 'https://example.test/inbound/sms', 'jarvis@example.com', 'EAAGfakeTokenForTestsOnly0123456789', '123456789012345', 'verify_token_1'].find((x) => isValid(def, x))
+    const v = ['test-secret-1234567890', 'sk-ant-test-secret-1234567890', '123456789:AAHfakeTokenForTestsOnly_abcdefghijklmn', ['xoxb', '1234567890', 'fakeTokenForTestsOnly'].join('-'), ['xapp', '1', 'A0FAKE', '1234567890', 'fakeTokenForTestsOnly'].join('-'), `AC${'1234abcd'.repeat(4)}`, ['MTIzNDU2Nzg5MDEyMzQ1Njc4OQ', 'GabcDe', 'fakeTokenForTestsOnly_0123456789'].join('.'), '0123456789abcdef0123456789abcdef', '+15551234567', 'http://localhost:8080', 'https://example.test/inbound/sms', 'jarvis@example.com', 'EAAGfakeTokenForTestsOnly0123456789', '123456789012345', 'verify_token_1', 'cli_a1b2c3d4e5f6'].find((x) => isValid(def, x))
     assert.ok(v, `no sample for ${def.id}`)
     return v
   }
@@ -28,7 +28,7 @@ function sample(def) {
   if (def.id === 'JARVIS_QUIET_HOURS') return '23:00-06:30'
   if (def.id === 'JARVIS_BRIEFING_TIME') return '07:30'
   if (def.id === 'JARVIS_CHANNEL_LIMITS') return '10/min,100/day'
-  if (def.id === 'JARVIS_SMS_MONTHLY_CAP' || def.id === 'JARVIS_WHATSAPP_DAILY_CAP' || def.id === 'JARVIS_SIGNAL_DAILY_CAP' || def.id === 'JARVIS_BLUEBUBBLES_DAILY_CAP') return '75'
+  if (def.id === 'JARVIS_SMS_MONTHLY_CAP' || def.id === 'JARVIS_WHATSAPP_DAILY_CAP' || def.id === 'JARVIS_SIGNAL_DAILY_CAP' || def.id === 'JARVIS_BLUEBUBBLES_DAILY_CAP' || def.id === 'JARVIS_FEISHU_DAILY_CAP') return '75'
   if (def.id === 'JARVIS_GMAIL_DAILY_CAP') return '20'
   if (def.id === 'JARVIS_EMAIL_DAILY_CAP') return '20'
   if (def.id === 'JARVIS_EMAIL_POLL_SECONDS' || def.id === 'JARVIS_GMAIL_POLL_SECONDS') return '90'

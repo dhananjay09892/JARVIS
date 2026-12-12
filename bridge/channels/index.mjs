@@ -35,6 +35,7 @@ export const ADAPTERS = Object.freeze({
   signal: () => import('./signal.mjs'),
   bluebubbles: () => import('./bluebubbles.mjs'),
   gmail: () => import('./gmail.mjs'),
+  feishu: () => import('./feishu.mjs'),
 })
 
 export const REPLIES = Object.freeze({
