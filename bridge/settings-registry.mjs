@@ -356,6 +356,17 @@ const DEFS = [
     visibleIn: 'advanced',
   },
   {
+    id: 'JARVIS_WORK',
+    section: 'context',
+    label: 'Work desk',
+    help: 'Lets JARVIS research pages you name with cited sources, draft text in your style, and quiz you from notes you paste. Pages, samples and notes you give it go to the brain you use. Drafts are never sent. Off: none of this runs.',
+    type: 'boolean',
+    default: '0',
+    risk: 'sensitive',
+    apply: 'live',
+    visibleIn: 'advanced',
+  },
+  {
     id: 'JARVIS_MEETINGS',
     section: 'memory',
     label: 'Meeting minutes',

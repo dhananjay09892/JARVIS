@@ -93,7 +93,9 @@ import { freemem, homedir, tmpdir, totalmem, uptime } from 'node:os'
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs'
 import { readFile, realpath, stat } from 'node:fs/promises'
 import { isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
-import { openRemote, proxyError, vetTarget, PROXY_UA } from './net.mjs'
+import { openRemote, proxyError, vetTarget, PROXY_UA, fetchText } from './net.mjs'
+import { createWorkDesk, defaultWorkDir, WORK_SETTINGS, MAX_PAGE_BYTES, FETCH_TIMEOUT_MS } from './work-desk.mjs'
+import { createWorkRoutes } from './work-routes.mjs'
 import { probeUrl, renderPage } from './page.mjs'
 import { onSettingsChange, publicSettings, readSettings, restartPending, secretVault, setting, settingsDir, updateSettings } from './settings.mjs'
 import { connectorKeychain, scopedVault } from './secrets.mjs'
@@ -1965,6 +1967,37 @@ const handleRequest = async (req, res) => {
     return json(200, { ok: true, ...knowledgeBase().answer(body.question) })
   }
 
+  // ---- Work desk (plan 33 phases 4, 5, 7; Q140) -----------------------------
+  // Counts are open like the other stats; everything else needs one of our own
+  // pages (an allowed Origin). There is no route that sends a draft.
+  if (requestUrl.pathname.startsWith('/work/')) {
+    const json = (status, out) => {
+      res.writeHead(status, { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' })
+      return res.end(JSON.stringify(out))
+    }
+    if (req.method !== 'GET' || requestUrl.pathname !== '/work/stats') {
+      if (!origin) {
+        res.writeHead(403, cors)
+        return res.end('forbidden')
+      }
+    }
+    let body = null
+    if (req.method === 'POST') {
+      let raw = ''
+      for await (const chunk of req) {
+        raw += chunk
+        if (raw.length > 64 * 1024) {
+          req.destroy()
+          res.writeHead(400, cors)
+          return res.end('body too large')
+        }
+      }
+      try { body = raw ? JSON.parse(raw) : {} } catch { body = null }
+    }
+    const out = await workRoutes.handle({ method: req.method, path: requestUrl.pathname, body })
+    return out ? json(out.status, out.body) : json(404, { ok: false })
+  }
+
   // ---- Meeting capture and minutes (plan 33 phase 2, Q97) -----------------
   // The notice and the counts are open like the other stats; everything that
   // starts, feeds, reads or deletes needs one of our own pages (an allowed Origin).
@@ -3263,6 +3296,22 @@ function knowledgeNote(said) {
     return ''
   }
 }
+
+/**
+ * Work desk (plan 33 phases 4, 5 and 7, Q140; see bridge/work-desk.mjs). Off
+ * until switched on. Research reads only pages the owner names, through the
+ * guarded fetcher; drafts wait in the draft gate and nothing sends them.
+ */
+const workOn = () => setting(WORK_SETTINGS.enabled) === '1'
+const workDesk = createWorkDesk({
+  dir: defaultWorkDir(),
+  enabled: workOn,
+  generate: ({ system, prompt }) => askOnce(`${system}\n\n${prompt}`),
+  fetchPage: (url) => fetchText(url, { maxBytes: MAX_PAGE_BYTES, timeoutMs: FETCH_TIMEOUT_MS }),
+  notifier,
+})
+const workRoutes = createWorkRoutes({ desk: workDesk, gate: () => (killSwitch.isFrozen() ? 'JARVIS is frozen by the kill switch.' : null) })
+if (notifier) setInterval(() => { try { workDesk.tick() } catch { /* a reminder is optional */ } }, 10 * 60_000).unref()
 
 /**
  * Scheduled agents (agent-schedule.mjs): on the workflow engine's ticker, so
