@@ -205,3 +205,31 @@ test('Signal card: number and API address cleared together, no private answers, 
   assert.equal(reg.pattern.source, cap.pattern.source)
   assert.equal(reg.default, cap.fallback)
 })
+
+test('iMessage card: address and password cleared together, no private answers, daily cap matches the registry', () => {
+  const card = channelCard('bluebubbles')!
+  const fields = ['BLUEBUBBLES_URL', 'BLUEBUBBLES_PASSWORD']
+  assert.deepEqual(card.secrets.map((s) => s.setting), fields)
+  assert.deepEqual(card.secrets.filter((s) => s.plain).map((s) => s.setting), ['BLUEBUBBLES_URL'], 'the password is shown as dots')
+  assert.deepEqual(clearPatch(card), Object.fromEntries(fields.map((f) => [f, ''])))
+  assert.deepEqual(switchPatch(card, true), { JARVIS_BLUEBUBBLES: '1' })
+  assert.deepEqual(privatePatch(card, true), {}, 'nothing can turn private answers on for iMessage')
+  assert.match(card.noPrivateNote ?? '', /never sends answers from your mail/)
+  assert.match(card.intro, /Mac must stay on/)
+  assert.match(card.pairInstruction('ABCD2345'), /\/pair ABCD2345/)
+  assert.equal(card.testName!('BlueBubbles server'), 'iMessage through BlueBubbles server')
+  assert.equal(card.testName!(undefined), 'your iMessage server')
+  assert.equal(tokenPatch(card.secrets[0], ' http://192.168.1.20:1234 ')?.BLUEBUBBLES_URL, 'http://192.168.1.20:1234')
+  assert.equal(tokenPatch(card.secrets[1], '   '), null)
+  assert.equal(runningNote(true, { on: true, tokenSet: false }, card), 'Needs both tokens.')
+
+  const cap = card.numbers![0]
+  assert.equal(cap.per, 'day')
+  assert.deepEqual(numberPatch(cap, ' 25 '), { JARVIS_BLUEBUBBLES_DAILY_CAP: '25' })
+  assert.equal(numberPatch(cap, '0'), null)
+  assert.equal(usageNote({ cap: 100, sentToday: 3 }, cap.per), '3 of 100 messages sent today.')
+  const reg = (Array.isArray(REGISTRY) ? REGISTRY : Object.values(REGISTRY)).find((r: { id: string }) => r.id === cap.setting) as { pattern: RegExp; default: string }
+  assert.equal(reg.pattern.source, cap.pattern.source)
+  assert.equal(reg.default, cap.fallback)
+  for (const id of [card.switchSetting, ...fields]) assert.ok((Array.isArray(REGISTRY) ? REGISTRY : Object.values(REGISTRY)).some((r: { id: string }) => r.id === id), `${id} is in the registry`)
+})

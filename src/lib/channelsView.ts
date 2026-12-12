@@ -26,7 +26,7 @@ export type ChannelNumber = {
 }
 
 export type ChannelCardSpec = {
-  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal'
+  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles'
   title: string
   /** Per-channel on/off switch. */
   switchSetting: string
@@ -201,6 +201,32 @@ export const CHANNEL_CARDS: readonly ChannelCardSpec[] = [
     testName: (u) => (u ? `Signal number ${u}` : 'your Signal number'),
     pairInstruction: (code) => `Send /pair ${code} to the JARVIS Signal number from your own Signal account within 10 minutes.`,
     accountNoun: 'Signal number',
+  },
+  {
+    id: 'bluebubbles',
+    title: 'iMessage',
+    switchSetting: 'JARVIS_BLUEBUBBLES',
+    switchLabel: 'Use my iMessage (BlueBubbles) server',
+    secrets: [
+      { setting: 'BLUEBUBBLES_URL', label: 'BlueBubbles server address', placeholder: 'http://192.168.1.20:1234', plain: true },
+      { setting: 'BLUEBUBBLES_PASSWORD', label: 'BlueBubbles server password', placeholder: 'The password set in the BlueBubbles server' },
+    ],
+    intro:
+      'Message JARVIS on iMessage through a BlueBubbles server that you run yourself on a Mac signed in to iMessage. The Mac must stay on and awake, and the server address must be on this computer or your home network unless it uses https. JARVIS never touches Messages directly. Only one-to-one iMessages from people you pair are answered; groups and plain SMS are ignored. Apple, the Mac and the server hold these messages.',
+    noPrivateNote: 'Over iMessage JARVIS never sends answers from your mail, calendar or files, and never asks for approvals. Look in the app for those.',
+    numbers: [
+      {
+        setting: 'JARVIS_BLUEBUBBLES_DAILY_CAP',
+        label: 'Messages JARVIS may send per day',
+        fallback: '100',
+        pattern: /^[1-9]\d{0,4}$/,
+        hint: 'A whole number from 1 to 99999.',
+        per: 'day',
+      },
+    ],
+    testName: (u) => (u ? `iMessage through ${u}` : 'your iMessage server'),
+    pairInstruction: (code) => `Send /pair ${code} by iMessage to the Apple ID or number the BlueBubbles server uses, from your own iMessage account, within 10 minutes.`,
+    accountNoun: 'iMessage account',
   },
 ]
 
