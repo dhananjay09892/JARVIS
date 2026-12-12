@@ -177,6 +177,17 @@ export type PublicSettings = {
   BLUEBUBBLES_PASSWORD_set: boolean
   /** The most iMessages JARVIS sends in a day. '' means the default (100). */
   JARVIS_BLUEBUBBLES_DAILY_CAP: string
+  /** '1' | '0' — Feishu / Lark. '' means the default (off). */
+  JARVIS_FEISHU: string
+  /** Whether the Feishu app id is saved. The id itself never reaches the page. */
+  FEISHU_APP_ID_set: boolean
+  FEISHU_APP_SECRET_set: boolean
+  FEISHU_VERIFICATION_TOKEN_set: boolean
+  FEISHU_ENCRYPT_KEY_set: boolean
+  /** 'feishu' | 'lark'. '' means the default (feishu). */
+  FEISHU_REGION: string
+  /** The most Feishu messages JARVIS sends in a day. '' means the default (100). */
+  JARVIS_FEISHU_DAILY_CAP: string
   /** 'N/min,M/day' per paired person. '' means the default (20/min,300/day). */
   JARVIS_CHANNEL_LIMITS: string
   setupDone: string
