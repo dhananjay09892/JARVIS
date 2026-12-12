@@ -1796,6 +1796,31 @@ const handleRequest = async (req, res) => {
     return res.end(out.body)
   }
 
+  // ---- Feishu / Lark callback (task C57) ---------------------------------
+  // Feishu (through a relay or tunnel the owner set up) posts each event here.
+  // No Origin and no session: the adapter checks the signature, the encrypt key
+  // and the verification token and refuses everything else. With the Feishu
+  // channel off this is a plain 404.
+  if (requestUrl.pathname === '/inbound/feishu') {
+    const none = { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
+    if (req.method !== 'POST') {
+      res.writeHead(404, none)
+      return res.end()
+    }
+    let raw = ''
+    for await (const chunk of req) {
+      raw += chunk
+      if (raw.length > 256 * 1024) {
+        req.destroy()
+        res.writeHead(413, none)
+        return res.end()
+      }
+    }
+    const out = await channels.inbound('feishu', { method: req.method, headers: req.headers, body: raw })
+    res.writeHead(out.status, { 'content-type': out.contentType, 'cache-control': 'no-store' })
+    return res.end(out.body)
+  }
+
   // ---- Messaging channels (plan 20, Q79) --------------------------------
   // Settings → Channels: status, pairing, bindings, the token test, freeze.
   // Same Origin rule as connectors for anything that changes state.

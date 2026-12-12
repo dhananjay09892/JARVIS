@@ -57,12 +57,19 @@ export const CHANNEL_SETTINGS = Object.freeze([
   'BLUEBUBBLES_URL',
   'BLUEBUBBLES_PASSWORD',
   'JARVIS_BLUEBUBBLES_DAILY_CAP',
+  'JARVIS_FEISHU',
+  'FEISHU_APP_ID',
+  'FEISHU_APP_SECRET',
+  'FEISHU_VERIFICATION_TOKEN',
+  'FEISHU_ENCRYPT_KEY',
+  'FEISHU_REGION',
+  'JARVIS_FEISHU_DAILY_CAP',
   'JARVIS_CHANNEL_PRIVATE_TELEGRAM',
   'JARVIS_CHANNEL_LIMITS',
 ])
 
 /** Adapters this build has, and the setting that switches each on. */
-export const CHANNEL_SWITCHES = Object.freeze({ telegram: 'JARVIS_TELEGRAM', slack: 'JARVIS_SLACK', discord: 'JARVIS_DISCORD', sms: 'JARVIS_SMS', email: 'JARVIS_EMAIL', whatsapp: 'JARVIS_WHATSAPP', signal: 'JARVIS_SIGNAL', bluebubbles: 'JARVIS_BLUEBUBBLES' })
+export const CHANNEL_SWITCHES = Object.freeze({ telegram: 'JARVIS_TELEGRAM', slack: 'JARVIS_SLACK', discord: 'JARVIS_DISCORD', sms: 'JARVIS_SMS', email: 'JARVIS_EMAIL', whatsapp: 'JARVIS_WHATSAPP', signal: 'JARVIS_SIGNAL', bluebubbles: 'JARVIS_BLUEBUBBLES', feishu: 'JARVIS_FEISHU' })
 /**
  * What each adapter needs set before it starts: vault secrets (for SMS also the
  * number and the public webhook address).
@@ -76,6 +83,7 @@ const SECRETS = Object.freeze({
   whatsapp: ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN'],
   signal: ['SIGNAL_NUMBER', 'SIGNAL_API_URL'],
   bluebubbles: ['BLUEBUBBLES_URL', 'BLUEBUBBLES_PASSWORD'],
+  feishu: ['FEISHU_APP_ID', 'FEISHU_APP_SECRET', 'FEISHU_VERIFICATION_TOKEN', 'FEISHU_ENCRYPT_KEY'],
 })
 
 const BUS_TOPIC = { received: 'channel.received', rejected: 'channel.rejected', sent: 'channel.sent' }
@@ -300,6 +308,8 @@ export function createChannelService({
     channels.signal.sentToday = channels.signal.health?.sentToday ?? null
     channels.bluebubbles.cap = Number.parseInt(String(setting('JARVIS_BLUEBUBBLES_DAILY_CAP') ?? ''), 10) || 100
     channels.bluebubbles.sentToday = channels.bluebubbles.health?.sentToday ?? null
+    channels.feishu.cap = Number.parseInt(String(setting('JARVIS_FEISHU_DAILY_CAP') ?? ''), 10) || 100
+    channels.feishu.sentToday = channels.feishu.health?.sentToday ?? null
     return {
       enabled: masterOn(),
       privateTelegram: setting('JARVIS_CHANNEL_PRIVATE_TELEGRAM') !== '0',
