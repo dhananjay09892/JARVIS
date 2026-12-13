@@ -5,6 +5,7 @@ import { Agents } from './Agents'
 import { Skills } from './Skills'
 import { Knowledge } from './Knowledge'
 import { Meetings } from './Meetings'
+import { Work } from './Work'
 import { Connectors } from './Connectors'
 import { Channels } from './Channels'
 import { MissionSchedules } from './MissionSchedules'
@@ -446,6 +447,7 @@ export function Settings() {
       <p className="mem-note">Only what you tick here is added, and it goes to the brain you use.</p>
       <Knowledge settings={s} busy={busy} patchSetting={patchSetting} />
       <Meetings settings={s} busy={busy} patchSetting={patchSetting} />
+      <Work settings={s} busy={busy} patchSetting={patchSetting} />
     </>
   )
   // Settings → Agents (agents phase A3): the limits that apply to every agent;
