@@ -34,6 +34,7 @@ export const ADAPTERS = Object.freeze({
   whatsapp: () => import('./whatsapp.mjs'),
   signal: () => import('./signal.mjs'),
   bluebubbles: () => import('./bluebubbles.mjs'),
+  gmail: () => import('./gmail.mjs'),
 })
 
 export const REPLIES = Object.freeze({

@@ -60,6 +60,11 @@ export const GOOGLE_SCOPES = Object.freeze({
   gdrive: Object.freeze([`${S}drive.readonly`]),
   gcontacts: Object.freeze([`${S}contacts.readonly`]),
   google_tasks: Object.freeze([`${S}tasks.readonly`]),
+  // The Gmail *channel* (task C58), a separate grant from the read-only `gmail`
+  // connector: read new mail and send replies, nothing broader (no modify, no
+  // delete). For a mailbox made for JARVIS; the send capability is gated by the
+  // channel pipeline (pairing, caps, freeze), not by the connector grants.
+  gmail_channel: Object.freeze([`${S}gmail.readonly`, `${S}gmail.send`]),
 })
 
 /** A Google OAuth client ID as the Cloud Console issues it. */

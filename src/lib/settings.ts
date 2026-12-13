@@ -179,6 +179,12 @@ export type PublicSettings = {
   BLUEBUBBLES_PASSWORD_set: boolean
   /** The most iMessages JARVIS sends in a day. '' means the default (100). */
   JARVIS_BLUEBUBBLES_DAILY_CAP: string
+  /** '1' | '0' — a Gmail mailbox made for JARVIS, signed in with Google. '' means the default (off). */
+  JARVIS_GMAIL: string
+  /** The most emails JARVIS sends from Gmail in a day. '' means the default (50). */
+  JARVIS_GMAIL_DAILY_CAP: string
+  /** How often the Gmail mailbox is checked, in seconds. '' means the default (60). */
+  JARVIS_GMAIL_POLL_SECONDS: string
   /** 'N/min,M/day' per paired person. '' means the default (20/min,300/day). */
   JARVIS_CHANNEL_LIMITS: string
   setupDone: string
