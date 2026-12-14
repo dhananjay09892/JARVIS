@@ -3,6 +3,7 @@
 export interface WorkStats { enabled: boolean; cards?: number; due?: number; samples?: number; approvedSamples?: number; drafts?: number }
 export interface WorkSample { id: string; approved: boolean; chars: number; preview: string }
 export interface WorkDraft { id: string; to: string; text: string; state: 'pending' | 'approved' | 'sent'; createdAt: number }
+export interface SendTarget { id: string; name: string; host: string }
 export interface WorkCard { id: string; question: string; answer: string; noteId: string }
 export interface WorkReport { ok: boolean; reason?: string; markdown?: string; file?: string | null; droppedClaims?: number; unreachable?: number }
 
@@ -52,3 +53,7 @@ export const draftStateText = (state: WorkDraft['state']): string =>
 
 /** A draft can be approved only while waiting, with text on the page. */
 export const canApproveDraft = (d: Pick<WorkDraft, 'state'>, text: string): boolean => d.state === 'pending' && text.trim().length > 0
+
+/** Send is offered only for a draft that is approved for the text on the page, and only when a target exists. */
+export const canSendDraft = (d: Pick<WorkDraft, 'state' | 'text'>, shownText: string, targetCount: number): boolean =>
+  d.state === 'approved' && shownText === d.text && targetCount > 0

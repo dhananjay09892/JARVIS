@@ -6,8 +6,10 @@
  *             fetcher, claims are kept only if their quote is on the page, and
  *             the cited report is saved to a research folder.
  *   writing   approved style samples (kept locally) shape a draft; the draft is
- *             held in the draft gate. This module has no sender: a draft can be
- *             edited and approved, nothing here sends it.
+ *             held in the draft gate. A draft goes out only when it is approved
+ *             (the exact text) and the owner picks one of their own send targets;
+ *             the target's sender (kill switch, approval, caps, audit) decides the
+ *             rest. With no sender wired, nothing can be sent.
  *   study     notes the owner pastes become quote-checked cards on a spaced
  *             schedule; due cards raise one alert a day through the
  *             notification policy.
@@ -31,6 +33,7 @@ export const MAX_PAGE_BYTES = 600_000
 export const FETCH_TIMEOUT_MS = 15_000
 export const MAX_NOTE_ID = 120
 export const MAX_NOTES_PER_CALL = 10
+export const MAX_SEND_CHARS = 4000
 export const REMINDER_EVERY_MS = 24 * 60 * 60 * 1000
 
 const DAY = 86_400_000
@@ -62,8 +65,10 @@ const sampleId = (text) => createHash('sha256').update(text).digest('hex').slice
  * @param {(req: {system: string, prompt: string}) => Promise<string>} o.generate one model turn, no tools
  * @param {(url: string) => Promise<{text: string, url: string}>} o.fetchPage guarded fetch (bridge/net.mjs fetchText)
  * @param {{submit: (n: object) => unknown} | null} [o.notifier]
+ * @param {() => {id: string, name: string, host?: string}[]} [o.sendTargets] the owner's own send targets (allow-list)
+ * @param {((m: {target: string, text: string}) => Promise<{sent: boolean, reason?: string}>) | null} [o.sendMessage] the policy-checked sender
  */
-export function createWorkDesk({ dir, enabled, generate, fetchPage, notifier = null, now = () => Date.now() }) {
+export function createWorkDesk({ dir, enabled, generate, fetchPage, notifier = null, sendTargets = () => [], sendMessage = null, now = () => Date.now() }) {
   const samplesFile = join(dir, 'style-samples.json')
   const remindFile = join(dir, 'study-reminder.json')
   let samples = []
@@ -82,6 +87,13 @@ export function createWorkDesk({ dir, enabled, generate, fetchPage, notifier = n
 
   const deck = createStudyDeck({ file: join(dir, 'study-deck.json'), generate, now })
   const gate = createDraftGate({ now })
+
+  const targetList = () => {
+    if (!enabled() || !sendMessage) return []
+    let list = []
+    try { list = sendTargets() } catch { /* none */ }
+    return (Array.isArray(list) ? list : []).map((t) => ({ id: String(t.id), name: String(t.name ?? t.id), host: t.host ? String(t.host) : '' }))
+  }
 
   const viewSample = (s) => ({ id: s.id, approved: s.approved === true, chars: s.text.length, preview: s.text.slice(0, 80) })
 
@@ -155,6 +167,32 @@ export function createWorkDesk({ dir, enabled, generate, fetchPage, notifier = n
     reviseDraft: (id, text) => (enabled() ? gate.revise(id, text) : off()),
     approveDraft: (id, seenText) => (enabled() ? gate.approve(id, seenText) : off()),
     discardDraft: (id) => ({ ok: gate.discard(id) }),
+    /** Where an approved draft may go: only targets the owner added themselves. */
+    sendTargets: () => ({ ok: true, targets: targetList() }),
+    /**
+     * Send an approved draft to one of the owner's targets. Refuses a draft that
+     * is not approved for its current text, a target that is not on the list,
+     * and text too long to send. The sender applies the kill switch, asks the
+     * owner (unless the target is pre-approved), and writes the audit row. A
+     * failed send leaves the draft approved, not sent.
+     */
+    async sendDraft(id, target) {
+      if (!enabled()) return off()
+      if (!sendMessage) return { ok: false, reason: 'Sending is not set up. Add a send target in Settings → Channels.' }
+      const draft = gate.get(String(id ?? ''))
+      if (!draft) return { ok: false, reason: 'No such draft.' }
+      if (draft.state !== 'approved') return { ok: false, reason: draft.state === 'sent' ? 'Already sent.' : 'Approve the draft first.' }
+      const t = String(target ?? '')
+      if (!targetList().some((x) => x.id === t)) return { ok: false, reason: 'Pick one of your send targets.' }
+      if (draft.text.length > MAX_SEND_CHARS) return { ok: false, reason: `That draft is over ${MAX_SEND_CHARS} characters. Shorten it to send.` }
+      let failure = ''
+      const out = await gate.send(draft.id, async ({ text }) => {
+        let r
+        try { r = await sendMessage({ target: t, text }) } catch { r = { sent: false, reason: 'The send did not work.' } }
+        if (r?.sent !== true) { failure = clip(r?.reason, 200) || 'The send did not work.'; throw new Error(failure) }
+      }).catch(() => ({ ok: false, reason: failure || 'The send did not work.' }))
+      return out.ok ? { ok: true, draft: out.draft } : { ok: false, reason: out.reason }
+    },
     // -- study -------------------------------------------------------------
     async addNotes(notes) {
       if (!enabled()) return off()

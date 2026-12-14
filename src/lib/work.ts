@@ -1,9 +1,9 @@
 import { BRIDGE_HTTP_URL } from '../config'
-import type { WorkCard, WorkDraft, WorkReport, WorkSample, WorkStats } from './workView'
+import type { SendTarget, WorkCard, WorkDraft, WorkReport, WorkSample, WorkStats } from './workView'
 
 export * from './workView'
 
-/** Settings → Work: the page's side of the bridge's /work routes. Nothing here sends a draft. */
+/** Settings → Work: the page's side of the bridge's /work routes. A draft is sent only once approved, to a target the owner added. */
 
 type Result = { ok: boolean; reason?: string }
 
@@ -36,6 +36,9 @@ export const listDrafts = () => get<{ drafts: WorkDraft[] }>('/work/drafts').the
 export const listDraftsSafe = () => listDrafts().catch(() => [] as WorkDraft[])
 export const listDueCards = () => get<{ ok: boolean; cards?: WorkCard[] }>('/work/study/due').then((r) => r.cards ?? [])
 
+/** Never throws: no targets is the same as an unreachable bridge. */
+export const listSendTargets = () => get<{ targets?: SendTarget[] }>('/work/send-targets').then((r) => r.targets ?? []).catch(() => [] as SendTarget[])
+
 export const runResearch = (question: string, urls: string[]) => post<WorkReport>('research', { question, urls }, 180_000)
 export const addSample = (text: string) => post('samples', { text })
 export const approveSample = (id: string, approved: boolean) => post('samples/approve', { id, approved })
@@ -44,6 +47,7 @@ export const forgetSamples = () => post('samples/forget')
 export const makeDraft = (brief: string, to: string) => post('draft', { brief, to }, 180_000)
 export const reviseDraft = (id: string, text: string) => post('draft/revise', { id, text })
 export const approveDraft = (id: string, text: string) => post('draft/approve', { id, text })
+export const sendDraft = (id: string, target: string) => post('draft/send', { id, target }, 120_000)
 export const discardDraft = (id: string) => post('draft/discard', { id })
 export const addNotes = (id: string, text: string) => post('study/notes', { notes: [{ id, text }] }, 180_000)
 export const gradeCard = (id: string, grade: number) => post('study/grade', { id, grade })
