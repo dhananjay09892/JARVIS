@@ -26,7 +26,7 @@ export type ChannelNumber = {
 }
 
 export type ChannelCardSpec = {
-  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles'
+  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles' | 'feishu'
   title: string
   /** Per-channel on/off switch. */
   switchSetting: string
@@ -227,6 +227,34 @@ export const CHANNEL_CARDS: readonly ChannelCardSpec[] = [
     testName: (u) => (u ? `iMessage through ${u}` : 'your iMessage server'),
     pairInstruction: (code) => `Send /pair ${code} by iMessage to the Apple ID or number the BlueBubbles server uses, from your own iMessage account, within 10 minutes.`,
     accountNoun: 'iMessage account',
+  },
+  {
+    id: 'feishu',
+    title: 'Feishu / Lark',
+    switchSetting: 'JARVIS_FEISHU',
+    switchLabel: 'Use my Feishu / Lark app',
+    secrets: [
+      { setting: 'FEISHU_APP_ID', label: 'App ID', placeholder: 'cli_… from your app\'s credentials page' },
+      { setting: 'FEISHU_APP_SECRET', label: 'App secret', placeholder: 'The app secret from the same page' },
+      { setting: 'FEISHU_VERIFICATION_TOKEN', label: 'Verification token', placeholder: 'From the app\'s event subscriptions page' },
+      { setting: 'FEISHU_ENCRYPT_KEY', label: 'Encrypt key', placeholder: 'From the same page' },
+    ],
+    intro:
+      'Message JARVIS from Feishu or Lark through your own app. Only one-to-one chats with people you pair are answered; groups are ignored. Point the app\'s event request address at a public web address ending in /inbound/feishu (a relay or tunnel you set up). Feishu keeps these messages.',
+    noPrivateNote: 'Over Feishu JARVIS never sends answers from your mail, calendar or files, and never asks for approvals. Look in the app for those.',
+    numbers: [
+      {
+        setting: 'JARVIS_FEISHU_DAILY_CAP',
+        label: 'Messages JARVIS may send per day',
+        fallback: '100',
+        pattern: /^[1-9]\d{0,4}$/,
+        hint: 'A whole number from 1 to 99999.',
+        per: 'day',
+      },
+    ],
+    testName: () => 'your Feishu / Lark app',
+    pairInstruction: (code) => `Send /pair ${code} to your JARVIS app in a one-to-one Feishu or Lark chat, from your own account, within 10 minutes.`,
+    accountNoun: 'Feishu / Lark account',
   },
 ]
 
