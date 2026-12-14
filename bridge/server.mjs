@@ -3300,7 +3300,8 @@ function knowledgeNote(said) {
 /**
  * Work desk (plan 33 phases 4, 5 and 7, Q140; see bridge/work-desk.mjs). Off
  * until switched on. Research reads only pages the owner names, through the
- * guarded fetcher; drafts wait in the draft gate and nothing sends them.
+ * guarded fetcher; drafts wait in the draft gate and go out only once approved,
+ * to a send target the owner added, through that target's policy-checked sender.
  */
 const workOn = () => setting(WORK_SETTINGS.enabled) === '1'
 const workDesk = createWorkDesk({
@@ -3309,6 +3310,8 @@ const workDesk = createWorkDesk({
   generate: ({ system, prompt }) => askOnce(`${system}\n\n${prompt}`),
   fetchPage: (url) => fetchText(url, { maxBytes: MAX_PAGE_BYTES, timeoutMs: FETCH_TIMEOUT_MS }),
   notifier,
+  sendTargets: () => webhooks.targets(),
+  sendMessage: ({ target, text }) => webhooks.sendTool({ target, text }),
 })
 const workRoutes = createWorkRoutes({ desk: workDesk, gate: () => (killSwitch.isFrozen() ? 'JARVIS is frozen by the kill switch.' : null) })
 if (notifier) setInterval(() => { try { workDesk.tick() } catch { /* a reminder is optional */ } }, 10 * 60_000).unref()

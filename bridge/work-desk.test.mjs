@@ -26,8 +26,10 @@ function setup(over = {}) {
   let t = 10 * 86_400_000
   const submitted = []
   let on = over.on ?? true
-  const desk = createWorkDesk({ dir, enabled: () => on, generate: async (r) => model(r), fetchPage, notifier: { submit: (n) => submitted.push(n) }, now: () => t })
-  return { dir, desk, submitted, advance: (ms) => { t += ms }, set: (v) => { on = v }, done: () => rmSync(dir, { recursive: true, force: true }) }
+  const sent = []
+  const sendMessage = over.sendMessage ?? (async (m) => { sent.push(m); return { sent: true } })
+  const desk = createWorkDesk({ dir, enabled: () => on, generate: async (r) => model(r), fetchPage, notifier: { submit: (n) => submitted.push(n) }, sendTargets: () => [{ id: 'hook', name: 'My hook', host: 'hooks.example' }], sendMessage: over.noSender ? null : sendMessage, now: () => t })
+  return { dir, desk, submitted, sent, advance: (ms) => { t += ms }, set: (v) => { on = v }, done: () => rmSync(dir, { recursive: true, force: true }) }
 }
 
 test('setting id', () => assert.equal(WORK_SETTINGS.enabled, 'JARVIS_WORK'))
@@ -80,7 +82,7 @@ test('style samples count only once approved; they persist; forget removes them'
   } finally { s.done() }
 })
 
-test('a draft is held, revised, and approved only for the exact text; nothing sends', async () => {
+test('a draft is held, revised, and approved only for the exact text; nothing sends by itself', async () => {
   const s = setup()
   try {
     const out = await s.desk.draft({ brief: 'thank Sam', to: 'Sam', feedback: ['warmer'] })
@@ -91,8 +93,7 @@ test('a draft is held, revised, and approved only for the exact text; nothing se
     assert.equal(s.desk.approveDraft(out.draft.id, out.draft.text).draft.state, 'approved')
     assert.equal(s.desk.reviseDraft(out.draft.id, 'Edited.').draft.state, 'pending')
     assert.equal(s.desk.drafts().length, 1)
-    assert.equal(typeof s.desk.send, 'undefined')
-    assert.equal((await s.desk.draft({ brief: '', to: 'x' })).ok, false)
+        assert.equal((await s.desk.draft({ brief: '', to: 'x' })).ok, false)
   } finally { s.done() }
 })
 
@@ -127,11 +128,77 @@ test('routes: unknown paths pass through, writes honour the kill switch, forgett
     assert.equal(await routes.handle({ method: 'GET', path: '/other' }), null)
     assert.equal((await routes.handle({ method: 'GET', path: '/work/stats' })).status, 200)
     assert.equal((await routes.handle({ method: 'POST', path: '/work/samples', body: null })).status, 400)
-    assert.equal((await routes.handle({ method: 'POST', path: '/work/draft/send', body: {} })).status, 404)
+    assert.equal((await routes.handle({ method: 'POST', path: '/work/draft/send', body: {} })).body.ok, false)
+    assert.equal((await routes.handle({ method: 'GET', path: '/work/send-targets' })).body.targets[0].id, 'hook')
+    frozen = 'frozen'
+    assert.equal((await routes.handle({ method: 'POST', path: '/work/draft/send', body: { id: 'd1', target: 'hook' } })).status, 423)
+    frozen = null
     assert.equal((await routes.handle({ method: 'POST', path: '/work/research', body: { question: 'How tall?', urls: ['https://a.example/x'] } })).body.ok, true)
     frozen = 'frozen'
     assert.equal((await routes.handle({ method: 'POST', path: '/work/research', body: { question: 'q', urls: ['https://a.example/x'] } })).status, 423)
     assert.equal((await routes.handle({ method: 'POST', path: '/work/samples/forget', body: {} })).status, 200)
     assert.equal((await routes.handle({ method: 'POST', path: '/work/study/forget', body: { noteId: 'x' } })).status, 200)
   } finally { s.done() }
+})
+
+async function approved(s, text) {
+  const out = await s.desk.draft({ brief: 'thank Sam', to: 'Sam' })
+  if (text) s.desk.reviseDraft(out.draft.id, text)
+  const cur = s.desk.drafts()[0]
+  s.desk.approveDraft(cur.id, cur.text)
+  return cur.id
+}
+
+test('send: only an approved draft, only to a listed target, once', async () => {
+  const s = setup()
+  try {
+    const out = await s.desk.draft({ brief: 'thank Sam', to: 'Sam' })
+    const id = out.draft.id
+    assert.match((await s.desk.sendDraft(id, 'hook')).reason, /Approve the draft first/)
+    s.desk.approveDraft(id, out.draft.text)
+    assert.match((await s.desk.sendDraft(id, 'other')).reason, /send targets/)
+    assert.match((await s.desk.sendDraft('nope', 'hook')).reason, /No such draft/)
+    s.desk.reviseDraft(id, 'Edited after approval.')
+    assert.match((await s.desk.sendDraft(id, 'hook')).reason, /Approve the draft first/)
+    assert.equal(s.sent.length, 0)
+    const cur = s.desk.drafts()[0]
+    s.desk.approveDraft(id, cur.text)
+    const r = await s.desk.sendDraft(id, 'hook')
+    assert.equal(r.ok, true)
+    assert.equal(r.draft.state, 'sent')
+    assert.deepEqual(s.sent, [{ target: 'hook', text: 'Edited after approval.' }])
+    assert.match((await s.desk.sendDraft(id, 'hook')).reason, /Already sent/)
+    assert.equal(s.sent.length, 1)
+  } finally { s.done() }
+})
+
+test('send: a refused or failed send leaves the draft approved, not sent', async () => {
+  for (const sendMessage of [async () => ({ sent: false, reason: 'The send was not approved.' }), async () => { throw new Error('boom') }]) {
+    const s = setup({ sendMessage })
+    try {
+      const id = await approved(s)
+      const r = await s.desk.sendDraft(id, 'hook')
+      assert.equal(r.ok, false)
+      assert.ok(r.reason)
+      assert.equal(s.desk.drafts()[0].state, 'approved')
+    } finally { s.done() }
+  }
+})
+
+test('send: refuses with no sender, when switched off, and for over-long text', async () => {
+  const none = setup({ noSender: true })
+  try {
+    const id = await approved(none)
+    assert.match((await none.desk.sendDraft(id, 'hook')).reason, /not set up/)
+    assert.deepEqual(none.desk.sendTargets().targets, [])
+  } finally { none.done() }
+  const long = setup()
+  try {
+    const id = await approved(long, 'x'.repeat(4001))
+    assert.match((await long.desk.sendDraft(id, 'hook')).reason, /over 4000/)
+    assert.equal(long.sent.length, 0)
+    long.set(false)
+    assert.equal((await long.desk.sendDraft(id, 'hook')).ok, false)
+    assert.deepEqual(long.desk.sendTargets().targets, [])
+  } finally { long.done() }
 })

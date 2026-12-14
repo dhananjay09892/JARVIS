@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { PublicSettings } from '../lib/settings'
 import {
-  GRADES, addNotes, addSample, approveDraft, approveSample, canApproveDraft, discardDraft, draftStateText, forgetNote,
-  forgetSamples, getWorkStats, gradeCard, listDraftsSafe, listDueCards, listSamples, makeDraft, noteIdFor, parseUrls,
-  removeSample, reviseDraft, runResearch, workStatsText,
-  type WorkCard, type WorkDraft, type WorkSample, type WorkStats,
+  GRADES, addNotes, addSample, approveDraft, approveSample, canApproveDraft, canSendDraft, discardDraft, draftStateText, forgetNote,
+  forgetSamples, getWorkStats, gradeCard, listDraftsSafe, listSendTargets, listDueCards, listSamples, makeDraft, noteIdFor, parseUrls,
+  removeSample, reviseDraft, runResearch, sendDraft, workStatsText,
+  type SendTarget, type WorkCard, type WorkDraft, type WorkSample, type WorkStats,
 } from '../lib/work'
 
 /**
@@ -24,6 +24,8 @@ export function Work({ settings, busy, patchSetting }: {
   const [samples, setSamples] = useState<WorkSample[]>([])
   const [drafts, setDrafts] = useState<WorkDraft[]>([])
   const [cards, setCards] = useState<WorkCard[]>([])
+  const [targets, setTargets] = useState<SendTarget[]>([])
+  const [chosen, setChosen] = useState<Record<string, string>>({})
   const [edits, setEdits] = useState<Record<string, string>>({})
   const [shown, setShown] = useState<Record<string, boolean>>({})
   const [question, setQuestion] = useState('')
@@ -39,9 +41,10 @@ export function Work({ settings, busy, patchSetting }: {
 
   const load = useCallback(() => {
     getWorkStats().then(setStats).catch(() => setStats(null))
-    if (!on) { setSamples([]); setDrafts([]); setCards([]); return }
+    if (!on) { setSamples([]); setDrafts([]); setCards([]); setTargets([]); return }
     listSamples().then(setSamples).catch(() => setSamples([]))
     listDraftsSafe().then(setDrafts)
+    listSendTargets().then(setTargets)
     listDueCards().then(setCards).catch(() => setCards([]))
   }, [on])
   useEffect(load, [load])
@@ -77,7 +80,7 @@ export function Work({ settings, busy, patchSetting }: {
     <section aria-label="Work">
       <h4>Work</h4>
       <p className="mem-note">
-        Research pages you name with cited sources, write in your own style, and quiz yourself from notes. Pages, samples and notes you give it go to the brain you use. Nothing here sends a message: a draft you approve stays here.
+        Research pages you name with cited sources, write in your own style, and quiz yourself from notes. Pages, samples and notes you give it go to the brain you use. A draft goes out only after you approve its exact text and press Send to one of your own send targets (added in Settings → Channels).
       </p>
       <label>
         <input
@@ -161,11 +164,28 @@ export function Work({ settings, busy, patchSetting }: {
                 </button>{' '}
                 <button
                   disabled={disabled || textOf(d) !== d.text || !canApproveDraft(d, d.text)}
-                  onClick={() => act(() => approveDraft(d.id, d.text), 'Approved. It stays here; nothing was sent.')}
+                  onClick={() => act(() => approveDraft(d.id, d.text), 'Approved. Nothing is sent until you press Send.')}
                 >
                   Approve this text
                 </button>{' '}
                 <button disabled={disabled} onClick={() => act(() => discardDraft(d.id), 'Draft discarded.')}>Discard</button>
+                {canSendDraft(d, textOf(d), targets.length) && (
+                  <>
+                    {' '}
+                    <label>
+                      Send to{' '}
+                      <select aria-label={`Send target for ${d.to}`} value={chosen[d.id] ?? targets[0].id} disabled={disabled} onChange={(e) => setChosen({ ...chosen, [d.id]: e.target.value })}>
+                        {targets.map((t) => <option key={t.id} value={t.id}>{t.name}{t.host ? ` (${t.host})` : ''}</option>)}
+                      </select>
+                    </label>{' '}
+                    <button
+                      disabled={disabled}
+                      onClick={() => act(() => sendDraft(d.id, chosen[d.id] ?? targets[0].id), 'Sent.')}
+                    >
+                      Send
+                    </button>
+                  </>
+                )}
               </li>
             ))}
           </ul>

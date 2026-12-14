@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { GRADES, canApproveDraft, draftStateText, noteIdFor, parseUrls, workStatsText } from './workView.ts'
+import { GRADES, canApproveDraft, canSendDraft, draftStateText, noteIdFor, parseUrls, workStatsText } from './workView.ts'
 // @ts-expect-error plain JS bridge module, no type declarations
 import { MAX_URLS as BRIDGE_MAX_URLS, MAX_NOTE_ID as BRIDGE_MAX_NOTE_ID } from '../../bridge/work-desk.mjs'
 
@@ -43,4 +43,13 @@ test('a draft is approved only while waiting and non-empty; nothing here sends',
 
 test('grade buttons are all grades the bridge accepts (0 to 5)', () => {
   for (const g of GRADES) assert.ok(Number.isInteger(g.grade) && g.grade >= 0 && g.grade <= 5)
+})
+
+test('Send is offered only for an approved, unedited draft with a target', () => {
+  const d = { state: 'approved' as const, text: 'Hi' }
+  assert.equal(canSendDraft(d, 'Hi', 1), true)
+  assert.equal(canSendDraft(d, 'Hi!', 1), false)
+  assert.equal(canSendDraft(d, 'Hi', 0), false)
+  assert.equal(canSendDraft({ state: 'pending', text: 'Hi' }, 'Hi', 1), false)
+  assert.equal(canSendDraft({ state: 'sent', text: 'Hi' }, 'Hi', 1), false)
 })
