@@ -142,7 +142,7 @@ import { weatherConnector, WEATHER_OPTIONS } from './connectors/weather.mjs'
 import { newsRssConnector, NEWS_RSS_OPTIONS } from './connectors/news_rss.mjs'
 import { googleTasksConnector } from './connectors/google_tasks.mjs'
 import { createConnectorWatcher } from './connectors/watch.mjs'
-import { createGoogleClient, GOOGLE_CLIENT_ID } from './connectors/google-oauth.mjs'
+import { createGoogleClient, createGoogleOAuth, GOOGLE_CLIENT_ID } from './connectors/google-oauth.mjs'
 import { outlookConnector } from './connectors/outlook.mjs'
 import { createMicrosoftClient, MICROSOFT_CLIENT_ID } from './connectors/microsoft-oauth.mjs'
 import { dropboxConnector } from './connectors/dropbox.mjs'
@@ -3477,7 +3477,17 @@ const channels = createChannelService({
   killSwitch,
   bus,
   audit,
-  adapterDeps: { usageFile: join(settingsDir(), 'sms-usage.json'), emailUsageFile: join(settingsDir(), 'email-usage.json') },
+  adapterDeps: {
+    usageFile: join(settingsDir(), 'sms-usage.json'),
+    emailUsageFile: join(settingsDir(), 'email-usage.json'),
+    // The Gmail channel (task C58): its own Google grant (read + send), built on first use.
+    gmailUsageFile: join(settingsDir(), 'gmail-usage.json'),
+    gmailOAuth: () => createGoogleOAuth({
+      connectorId: 'gmail_channel',
+      credentials: connectorCredentialStore.scoped('gmail_channel'),
+      client: createGoogleClient(connectorCredentialStore.scoped(GOOGLE_CLIENT_ID)),
+    }),
+  },
 })
 void channels.apply()
 

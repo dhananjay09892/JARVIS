@@ -91,11 +91,14 @@ test('PKCE: S256 challenge of a 43-character verifier (RFC 7636 appendix B vecto
   assert.match(random.verifier, /^[A-Za-z0-9_-]{43}$/)
 })
 
-test('only read-only scopes are defined, one set per Google connector', () => {
-  assert.deepEqual(Object.keys(GOOGLE_SCOPES).sort(), ['gcalendar', 'gcontacts', 'gdrive', 'gmail', 'google_tasks'])
-  for (const list of Object.values(GOOGLE_SCOPES)) {
+test('only read-only scopes are defined, one set per Google connector (the Gmail channel adds send)', () => {
+  assert.deepEqual(Object.keys(GOOGLE_SCOPES).sort(), ['gcalendar', 'gcontacts', 'gdrive', 'gmail', 'gmail_channel', 'google_tasks'])
+  for (const [id, list] of Object.entries(GOOGLE_SCOPES)) {
+    // The one exception is the Gmail channel's own grant (task C58): read plus send, nothing else.
+    if (id === 'gmail_channel') continue
     for (const s of list) assert.match(s, /^https:\/\/www\.googleapis\.com\/auth\/[a-z.]+\.readonly$/)
   }
+  assert.deepEqual(GOOGLE_SCOPES.gmail_channel.map((s) => s.split('/').pop()), ['gmail.readonly', 'gmail.send'])
   assert.throws(() => createGoogleOAuth({ connectorId: 'youtube', credentials: createMemoryCredentialStore().scoped('youtube'), client: { get: () => null } }))
   assert.deepEqual(missingScopes(['a', 'b'], 'b c'), ['a'])
   assert.deepEqual(setupProblems(googleSetup('gmail', ['Your mail (read-only).'], 'Any new mail?')), [])

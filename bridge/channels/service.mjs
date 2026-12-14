@@ -57,12 +57,15 @@ export const CHANNEL_SETTINGS = Object.freeze([
   'BLUEBUBBLES_URL',
   'BLUEBUBBLES_PASSWORD',
   'JARVIS_BLUEBUBBLES_DAILY_CAP',
+  'JARVIS_GMAIL',
+  'JARVIS_GMAIL_DAILY_CAP',
+  'JARVIS_GMAIL_POLL_SECONDS',
   'JARVIS_CHANNEL_PRIVATE_TELEGRAM',
   'JARVIS_CHANNEL_LIMITS',
 ])
 
 /** Adapters this build has, and the setting that switches each on. */
-export const CHANNEL_SWITCHES = Object.freeze({ telegram: 'JARVIS_TELEGRAM', slack: 'JARVIS_SLACK', discord: 'JARVIS_DISCORD', sms: 'JARVIS_SMS', email: 'JARVIS_EMAIL', whatsapp: 'JARVIS_WHATSAPP', signal: 'JARVIS_SIGNAL', bluebubbles: 'JARVIS_BLUEBUBBLES' })
+export const CHANNEL_SWITCHES = Object.freeze({ telegram: 'JARVIS_TELEGRAM', slack: 'JARVIS_SLACK', discord: 'JARVIS_DISCORD', sms: 'JARVIS_SMS', email: 'JARVIS_EMAIL', whatsapp: 'JARVIS_WHATSAPP', signal: 'JARVIS_SIGNAL', bluebubbles: 'JARVIS_BLUEBUBBLES', gmail: 'JARVIS_GMAIL' })
 /**
  * What each adapter needs set before it starts: vault secrets (for SMS also the
  * number and the public webhook address).
@@ -76,6 +79,8 @@ const SECRETS = Object.freeze({
   whatsapp: ['WHATSAPP_ACCESS_TOKEN', 'WHATSAPP_PHONE_NUMBER_ID', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN'],
   signal: ['SIGNAL_NUMBER', 'SIGNAL_API_URL'],
   bluebubbles: ['BLUEBUBBLES_URL', 'BLUEBUBBLES_PASSWORD'],
+  // No vault secrets: the Google sign-in (its own OAuth grant) is what it needs.
+  gmail: [],
 })
 
 const BUS_TOPIC = { received: 'channel.received', rejected: 'channel.rejected', sent: 'channel.sent' }
@@ -300,6 +305,8 @@ export function createChannelService({
     channels.signal.sentToday = channels.signal.health?.sentToday ?? null
     channels.bluebubbles.cap = Number.parseInt(String(setting('JARVIS_BLUEBUBBLES_DAILY_CAP') ?? ''), 10) || 100
     channels.bluebubbles.sentToday = channels.bluebubbles.health?.sentToday ?? null
+    channels.gmail.cap = Number.parseInt(String(setting('JARVIS_GMAIL_DAILY_CAP') ?? ''), 10) || 50
+    channels.gmail.sentToday = channels.gmail.health?.sentToday ?? null
     return {
       enabled: masterOn(),
       privateTelegram: setting('JARVIS_CHANNEL_PRIVATE_TELEGRAM') !== '0',
