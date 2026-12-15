@@ -26,7 +26,7 @@ export type ChannelNumber = {
 }
 
 export type ChannelCardSpec = {
-  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles' | 'feishu'
+  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles' | 'feishu' | 'gmail'
   title: string
   /** Per-channel on/off switch. */
   switchSetting: string
@@ -47,6 +47,8 @@ export type ChannelCardSpec = {
   /** What the owner sends from their own account, given the code. */
   pairInstruction: (code: string) => string
   accountNoun: string
+  /** A Google sign-in replaces the token fields (Gmail). */
+  signIn?: boolean
 }
 
 export const CHANNEL_CARDS: readonly ChannelCardSpec[] = [
@@ -256,6 +258,30 @@ export const CHANNEL_CARDS: readonly ChannelCardSpec[] = [
     pairInstruction: (code) => `Send /pair ${code} to your JARVIS app in a one-to-one Feishu or Lark chat, from your own account, within 10 minutes.`,
     accountNoun: 'Feishu / Lark account',
   },
+  {
+    id: 'gmail',
+    title: 'Gmail',
+    switchSetting: 'JARVIS_GMAIL',
+    switchLabel: 'Use a Gmail mailbox for JARVIS',
+    secrets: [],
+    signIn: true,
+    intro:
+      'Email JARVIS at a Gmail mailbox made just for it, not your main one, signed in with Google instead of an app password. JARVIS may read new mail and send replies from it, never change or delete any, and answers only addresses you pair. Email can be faked, so JARVIS never sends private answers or asks for approvals this way. Needs the Google OAuth client from Settings → Connectors first.',
+    noPrivateNote: 'Over email JARVIS never sends answers from your mail, calendar or files, and never asks for approvals. Look in the app for those.',
+    numbers: [
+      {
+        setting: 'JARVIS_GMAIL_DAILY_CAP',
+        label: 'Emails JARVIS may send per day',
+        fallback: '50',
+        pattern: /^[1-9]\d{0,2}$/,
+        hint: 'A whole number from 1 to 999.',
+        per: 'day',
+      },
+    ],
+    testName: (u) => (u ? `Gmail mailbox ${u}` : 'your Gmail mailbox'),
+    pairInstruction: (code) => `Email /pair ${code} to the Gmail address you signed in with, from your own address, within 10 minutes. Use the code as the whole message.`,
+    accountNoun: 'email address',
+  },
 ]
 
 export const channelCard = (id: string) => CHANNEL_CARDS.find((c) => c.id === id)
@@ -333,7 +359,20 @@ export function runningNote(
 ): string {
   const parts: string[] = []
   if (ch?.running) parts.push('Running.')
+  else if (masterOn && ch?.on && !ch.tokenSet && spec.signIn) parts.push('Needs a Google sign-in.')
   else if (masterOn && ch?.on && !ch.tokenSet) parts.push(spec.secrets.length > 2 ? 'Needs every field below.' : spec.secrets.length > 1 ? 'Needs both tokens.' : 'Needs a token.')
   if (ch?.health?.lastError) parts.push(`Last problem: ${ch.health.lastError}`)
   return parts.join(' ')
+}
+
+/** What the Gmail card's sign-in line says, from the status the bridge sends. */
+export function signInNote(
+  ch: { tokenSet?: boolean; signIn?: { available?: boolean; signingIn?: boolean; state?: string; detail?: string }; health?: { mailbox?: string } | null } | undefined,
+): string {
+  const g = ch?.signIn
+  if (!g || g.available === false) return 'Gmail sign-in is not available in this version.'
+  if (g.signingIn) return 'Waiting for you to finish signing in on Google\'s page.'
+  if (ch?.tokenSet) return `Signed in${ch.health?.mailbox ? ` as ${ch.health.mailbox}` : ''}.`
+  if (g.state === 'attention' && g.detail) return g.detail
+  return 'Not signed in.'
 }

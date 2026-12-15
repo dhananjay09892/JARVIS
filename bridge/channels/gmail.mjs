@@ -405,6 +405,7 @@ export function createAdapter({
         authNone: counts.authNone,
         automated: counts.automated,
         lastAuth,
+        mailbox: own ? own.replace(/^[^@]{1,3}[^@]*@/, '…@') : undefined,
         sentToday: sentToday.day === dayKey(now()) ? sentToday.count : 0,
         dailyCap: dailyCap(),
       }

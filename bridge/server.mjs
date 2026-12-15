@@ -3497,6 +3497,14 @@ const webhooks = createWebhookService({
   audit: audit ?? undefined,
 })
 
+// The Gmail channel's own Google grant (read + send), built once on first use and shared.
+let gmailChannelOAuthInstance = null
+const gmailChannelOAuth = () => (gmailChannelOAuthInstance ??= createGoogleOAuth({
+  connectorId: 'gmail_channel',
+  credentials: connectorCredentialStore.scoped('gmail_channel'),
+  client: createGoogleClient(connectorCredentialStore.scoped(GOOGLE_CLIENT_ID)),
+}))
+
 const channels = createChannelService({
   webhook: webhooks,
   setting,
@@ -3510,12 +3518,10 @@ const channels = createChannelService({
     emailUsageFile: join(settingsDir(), 'email-usage.json'),
     // The Gmail channel (task C58): its own Google grant (read + send), built on first use.
     gmailUsageFile: join(settingsDir(), 'gmail-usage.json'),
-    gmailOAuth: () => createGoogleOAuth({
-      connectorId: 'gmail_channel',
-      credentials: connectorCredentialStore.scoped('gmail_channel'),
-      client: createGoogleClient(connectorCredentialStore.scoped(GOOGLE_CLIENT_ID)),
-    }),
+    gmailOAuth: gmailChannelOAuth,
   },
+  // The same object serves the Settings sign-in, so a sign-in in progress is the one the adapter sees.
+  gmailSignIn: gmailChannelOAuth,
 })
 void channels.apply()
 

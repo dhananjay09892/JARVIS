@@ -366,6 +366,7 @@ function service(w, extra = {}) {
     killSwitch,
     audit: (e) => audit.push(e),
     adapterDeps: { sleep: fastSleep, gmailOAuth: d.gmailOAuth, fetch: d.fetch, gmailUsageFile: d.gmailUsageFile },
+    gmailSignIn: () => d.gmailOAuth,
     log: quiet,
   })
   ctx.svc = svc
