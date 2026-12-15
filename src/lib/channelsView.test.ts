@@ -15,6 +15,7 @@ import {
   tokenPatch,
   usageNote,
   mailHealthNote,
+  signInNote,
 } from './channelsView.ts'
 // @ts-expect-error plain JS bridge modules, no type declarations
 import { CHANNEL_SWITCHES } from '../../bridge/channels/service.mjs'
@@ -232,4 +233,21 @@ test('iMessage card: address and password cleared together, no private answers, 
   assert.equal(reg.pattern.source, cap.pattern.source)
   assert.equal(reg.default, cap.fallback)
   for (const id of [card.switchSetting, ...fields]) assert.ok((Array.isArray(REGISTRY) ? REGISTRY : Object.values(REGISTRY)).some((r: { id: string }) => r.id === id), `${id} is in the registry`)
+})
+
+test('Gmail card: signs in with Google instead of tokens, nothing to clear, and the notes follow the status', () => {
+  const gmail = channelCard('gmail')!
+  assert.equal(gmail.signIn, true)
+  assert.deepEqual(gmail.secrets, [])
+  assert.deepEqual(clearPatch(gmail), {})
+  assert.deepEqual(switchPatch(gmail, true), { JARVIS_GMAIL: '1' })
+  assert.deepEqual(numberPatch(gmail.numbers![0], ' 30 '), { JARVIS_GMAIL_DAILY_CAP: '30' })
+  assert.equal(numberPatch(gmail.numbers![0], '1000'), null)
+  assert.match(gmail.pairInstruction('ABCD2345'), /\/pair ABCD2345/)
+  assert.equal(runningNote(true, { on: true, tokenSet: false, running: false }, gmail), 'Needs a Google sign-in.')
+  assert.equal(signInNote({ tokenSet: false, signIn: { available: true } }), 'Not signed in.')
+  assert.match(signInNote({ tokenSet: false, signIn: { available: true, signingIn: true } }), /Waiting/)
+  assert.equal(signInNote({ tokenSet: true, signIn: { available: true }, health: { mailbox: '…@example.com' } }), 'Signed in as …@example.com.')
+  assert.equal(signInNote({ tokenSet: false, signIn: { available: true, state: 'attention', detail: 'You did not give every permission.' } }), 'You did not give every permission.')
+  assert.match(signInNote(undefined), /not available/)
 })

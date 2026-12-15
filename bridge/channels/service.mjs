@@ -116,6 +116,7 @@ function percentile(sorted, p) {
  * @param {(entry: object) => void} [deps.audit]   an auditSink
  * @param {object} [deps.adapterDeps]  extra deps for adapters (tests pass a fake `fetch`)
  * @param {{ handle: Function, targets: () => object[] } | null} [deps.webhook]  the outbound webhook sender (webhook-service.mjs), which has its own routes
+ * @param {(() => object) | null} [deps.gmailSignIn]  the Gmail channel's Google sign-in (the same `gmail_channel` OAuth object the adapter uses); null = no sign-in on this build
  */
 export function createChannelService({
   setting,
@@ -126,6 +127,7 @@ export function createChannelService({
   audit = null,
   adapterDeps = {},
   webhook = null,
+  gmailSignIn = null,
   registry = ADAPTERS,
   now = () => Date.now(),
   log = console,
@@ -148,7 +150,16 @@ export function createChannelService({
   const getSecret = (name) => setting(name)
   const masterOn = () => on(setting('JARVIS_CHANNELS'))
   const channelOn = (id) => on(setting(CHANNEL_SWITCHES[id]))
-  const tokenSet = (id) => SECRETS[id].every((name) => Boolean(setting(name)))
+  /** The Gmail channel's sign-in, or null when this build has none (never throws). */
+  const googleSignIn = () => {
+    try {
+      return typeof gmailSignIn === 'function' ? gmailSignIn() : null
+    } catch {
+      return null
+    }
+  }
+  // Gmail has no vault secrets: "set" means the owner has signed in with Google.
+  const tokenSet = (id) => (id === 'gmail' ? Boolean(googleSignIn()?.connected?.()) : SECRETS[id].every((name) => Boolean(setting(name))))
   const dayKey = () => new Date(now()).toISOString().slice(0, 10)
 
   const list = () => {
@@ -315,6 +326,12 @@ export function createChannelService({
     channels.bluebubbles.sentToday = channels.bluebubbles.health?.sentToday ?? null
     channels.gmail.cap = Number.parseInt(String(setting('JARVIS_GMAIL_DAILY_CAP') ?? ''), 10) || 50
     channels.gmail.sentToday = channels.gmail.health?.sentToday ?? null
+    // The card's sign-in line: whether a sign-in is open, and Google's last problem in plain words.
+    {
+      const g = googleSignIn()
+      const st = g?.status?.()
+      channels.gmail.signIn = g ? { available: true, signingIn: Boolean(g.signingIn?.()), state: st?.state ?? 'disconnected', detail: String(st?.detail ?? '').slice(0, 200) } : { available: false }
+    }
     channels.feishu.cap = Number.parseInt(String(setting('JARVIS_FEISHU_DAILY_CAP') ?? ''), 10) || 100
     channels.feishu.sentToday = channels.feishu.health?.sentToday ?? null
     return {
@@ -346,6 +363,40 @@ export function createChannelService({
       return ok({ username: r.username })
     } catch (err) {
       return no(502, String(err?.message ?? 'The check failed.').slice(0, 200))
+    }
+  }
+
+  /**
+   * Start the Gmail channel's Google sign-in. Returns the Google page to open;
+   * the card then shows "waiting". When the owner finishes there, the channel
+   * is started if its switch is on. The shared Google client (made once in
+   * Settings → Connectors) is what lets this begin.
+   */
+  async function gmailBegin() {
+    const g = googleSignIn()
+    if (!g) return no(404, 'Gmail sign-in is not available in this build.')
+    try {
+      const { url } = await g.begin()
+      g.waitForSignIn().then(() => apply(), () => {})
+      return ok({ url })
+    } catch (err) {
+      if (err?.code === 'setup-needed') {
+        return no(409, 'Add your Google OAuth client first: Settings → Connectors → Gmail → paste the client ID and secret. Then come back and sign in here.')
+      }
+      return no(502, 'Could not start the Google sign-in.')
+    }
+  }
+
+  /** Sign the mailbox out: revoke at Google (best effort), forget the tokens, stop the channel. */
+  async function gmailEnd() {
+    const g = googleSignIn()
+    if (!g) return no(404, 'Gmail sign-in is not available in this build.')
+    try {
+      const r = await g.revoke()
+      await apply()
+      return ok({ revokedAtGoogle: Boolean(r?.revokedAtGoogle) })
+    } catch {
+      return no(502, 'Could not sign out.')
     }
   }
 
@@ -393,6 +444,10 @@ export function createChannelService({
         } catch (err) {
           return no(409, String(err?.message ?? err).replace(/^pairing: /, ''))
         }
+      case 'gmail/signin':
+        return gmailBegin()
+      case 'gmail/signout':
+        return gmailEnd()
       case 'pair/cancel':
         if (!knownChannel(channel)) return no(400, 'Unknown channel.')
         if (allowlist) allowlist.cancelPairing(channel)

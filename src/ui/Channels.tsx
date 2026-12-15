@@ -9,6 +9,8 @@ import {
   revokeBinding,
   startPairing,
   testChannel,
+  startGmailSignIn,
+  signOutGmail,
   testWebhook,
   unfreezeAll,
   type ChannelReply,
@@ -23,6 +25,7 @@ import {
   privateAnswers,
   privatePatch,
   runningNote,
+  signInNote,
   switchPatch,
   tokenPatch,
   usageNote,
@@ -76,6 +79,14 @@ export function Channels() {
     const t = window.setInterval(() => void load(), 2000)
     return () => window.clearInterval(t)
   }, [code, load])
+
+  // While a Google sign-in is open, look for it finishing every two seconds.
+  const gmailSigningIn = Boolean(st?.channels.gmail?.signIn?.signingIn)
+  useEffect(() => {
+    if (!gmailSigningIn) return
+    const t = window.setInterval(() => void load(), 2000)
+    return () => window.clearInterval(t)
+  }, [gmailSigningIn, load])
 
   const act = async (fn: () => Promise<ChannelReply>, done?: (r: ChannelReply) => string) => {
     setBusy(true)
@@ -209,6 +220,7 @@ function ChannelCard({
   save: (patch: Record<string, string>, done?: string) => Promise<ChannelReply>
 }) {
   const [typed, setTyped] = useState<Record<string, string>>({})
+  const [signInUrl, setSignInUrl] = useState<string | null>(null)
   const ch = st.channels[spec.id]
   const pairing: PairingState = ch?.pairing ?? { state: 'none' }
   const heading = `chan-${spec.id}`
@@ -238,6 +250,49 @@ function ChannelCard({
         {note ? ` ${note}` : ''}
       </p>
       {spec.id === 'email' && ch?.running && mailHealthNote(ch.health) && <p className="mem-note">{mailHealthNote(ch.health)}</p>}
+      {spec.signIn ? (
+        <div className="mem-add">
+          <span>{signInNote(ch)}</span>{' '}
+          {ch?.tokenSet ? (
+            <>
+              <button
+                disabled={busy}
+                onClick={() => void act(() => testChannel(spec.id), (r) => `It works: ${spec.testName ? spec.testName(r.username) : spec.title}.`)}
+              >
+                Test
+              </button>
+              <button
+                disabled={busy}
+                onClick={() => {
+                  if (!window.confirm('Sign this mailbox out? JARVIS will stop reading and sending email from it and the Google permission is revoked.')) return
+                  setSignInUrl(null)
+                  void act(() => signOutGmail(), () => 'Signed out.')
+                }}
+              >
+                Sign out
+              </button>
+            </>
+          ) : (
+            <button
+              disabled={busy || ch?.signIn?.available === false}
+              onClick={async () => {
+                const r = await act(() => startGmailSignIn(), (x) => (x.url ? 'Open the sign-in page to finish.' : ''))
+                if (r?.ok && r.url) setSignInUrl(r.url)
+              }}
+            >
+              Sign in with Google
+            </button>
+          )}
+          {signInUrl && !ch?.tokenSet && (
+            <p className="mem-note">
+              <a href={signInUrl} target="_blank" rel="noopener noreferrer">
+                Open the Google sign-in page
+              </a>
+              , sign in with the mailbox made for JARVIS, then come back here.
+            </p>
+          )}
+        </div>
+      ) : (
       <div className="mem-add">
         {spec.secrets.map((s) => (
           <label key={s.setting}>
@@ -271,6 +326,7 @@ function ChannelCard({
           </>
         )}
       </div>
+      )}
 
       {ch?.running && (
         <div className="mem-add">

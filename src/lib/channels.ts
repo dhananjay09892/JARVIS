@@ -59,12 +59,16 @@ export type ChannelsStatus = {
       authFailed?: number
       automated?: number
       lastAuth?: { verdict?: string; at?: number }
+      /** Gmail only: the signed-in mailbox, partly hidden. */
+      mailbox?: string
     } | null
     /** SMS, email and WhatsApp: the message limit and what has been sent in its period (null when not running). */
     cap?: number
     sentThisMonth?: number | null
     sentToday?: number | null
     pairing: PairingState
+    /** Gmail only: the Google sign-in. */
+    signIn?: { available: boolean; signingIn?: boolean; state?: string; detail?: string }
   }>
   bindings: ChannelBindingView[]
   notices: { kind: string; channel: string; at: number }[]
@@ -79,6 +83,8 @@ export type ChannelReply = {
   code?: string
   expiresAt?: number
   username?: string
+  /** Gmail sign-in only: Google's page to open. */
+  url?: string
   /** Webhook add only: the signing secret, in this one answer and nowhere else. */
   secret?: string
   target?: WebhookTarget
@@ -108,6 +114,8 @@ export const startPairing = (channel: string) => post('pair', { channel })
 export const confirmPairing = (channel: string) => post('pair/confirm', { channel })
 export const cancelPairing = (channel: string) => post('pair/cancel', { channel })
 export const revokeBinding = (id: string) => post('revoke', { id })
+export const startGmailSignIn = () => post('gmail/signin')
+export const signOutGmail = () => post('gmail/signout')
 export const freezeAll = () => post('freeze')
 export const unfreezeAll = () => post('unfreeze')
 
