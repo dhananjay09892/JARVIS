@@ -29,6 +29,7 @@ export function Work({ settings, busy, patchSetting }: {
   const [edits, setEdits] = useState<Record<string, string>>({})
   const [shown, setShown] = useState<Record<string, boolean>>({})
   const [question, setQuestion] = useState('')
+  const [searchKey, setSearchKey] = useState('')
   const [pages, setPages] = useState('')
   const [report, setReport] = useState('')
   const [sample, setSample] = useState('')
@@ -60,7 +61,7 @@ export function Work({ settings, busy, patchSetting }: {
   const research = () => {
     const { urls, rejected } = parseUrls(pages)
     if (!question.trim()) return setNote('Type a question.')
-    if (!urls.length) return setNote('Add at least one page address that starts with https://.')
+    if (!urls.length && !(stats?.searchConfigured && !pages.trim())) return setNote(stats?.searchConfigured ? 'Those addresses were not used. Fix them or clear the box to search the web.' : 'Add at least one page address that starts with https://, or add a web search key below.')
     setReport('')
     setWorking(true)
     setNote(rejected ? `${rejected} address${rejected === 1 ? ' was' : 'es were'} not used.` : '')
@@ -68,7 +69,7 @@ export function Work({ settings, busy, patchSetting }: {
       .then((r) => {
         if (r.ok) {
           setReport(r.markdown ?? '')
-          setNote(`Report saved on this computer.${r.droppedClaims ? ` ${r.droppedClaims} claim(s) were dropped because their quote was not on the page.` : ''}${r.unreachable ? ` ${r.unreachable} page(s) could not be read.` : ''}`)
+          setNote(`Report saved on this computer.${r.droppedClaims ? ` ${r.droppedClaims} claim(s) were dropped because their quote was not on the page.` : ''}${r.unreachable ? ` ${r.unreachable} page(s) could not be read.` : ''}${r.searched ? ' Pages were found by web search.' : ''}`)
         } else setNote(r.reason ?? 'That did not work.')
       })
       .finally(() => { setWorking(false); load() })
@@ -99,11 +100,18 @@ export function Work({ settings, busy, patchSetting }: {
             <input type="text" value={question} maxLength={400} disabled={disabled} onChange={(e) => setQuestion(e.target.value)} />
           </label>
           <label>
-            Pages to read (one address per line, up to 6)
+            Pages to read (one address per line, up to 6{stats?.searchConfigured ? '; leave empty to search the web' : ''})
             <textarea rows={3} value={pages} disabled={disabled} placeholder="https://example.com/article" onChange={(e) => setPages(e.target.value)} />
           </label>
-          <button disabled={disabled || !question.trim() || !pages.trim()} onClick={research}>Research</button>
+          <button disabled={disabled || !question.trim() || (!pages.trim() && !stats?.searchConfigured)} onClick={research}>Research</button>
           {report && <pre className="mem-note" aria-label="Research report">{report}</pre>}
+          <label>
+            Web search key (Brave Search, optional){' '}
+            <input type="password" autoComplete="off" value={searchKey} disabled={disabled} placeholder={stats?.searchConfigured ? 'Saved on this computer' : 'Paste your key'} onChange={(e) => setSearchKey(e.target.value)} />
+          </label>
+          <p className="mem-note">With a key, a question with no pages is sent to Brave Search to find them. The question text leaves this computer; the key stays on it. Every page found is still read through the guarded fetcher and every claim needs its quote on the page.</p>
+          <button disabled={disabled || !searchKey.trim()} onClick={() => void patchSetting({ BRAVE_SEARCH_API_KEY: searchKey.trim() }).then(() => { setSearchKey(''); setNote('Search key saved.'); load() })}>Save key</button>
+          {stats?.searchConfigured && <button disabled={disabled} onClick={() => void patchSetting({ BRAVE_SEARCH_API_KEY: '' }).then(() => { setNote('Search key removed.'); load() })}>Remove key</button>}
 
           <h5>My writing style</h5>
           <ul className="conn-list">

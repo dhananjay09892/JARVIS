@@ -96,6 +96,7 @@ import { isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 import { openRemote, proxyError, vetTarget, PROXY_UA, fetchText } from './net.mjs'
 import { createWorkDesk, defaultWorkDir, WORK_SETTINGS, MAX_PAGE_BYTES, FETCH_TIMEOUT_MS } from './work-desk.mjs'
 import { createWorkRoutes } from './work-routes.mjs'
+import { createWebSearch } from './web-search.mjs'
 import { probeUrl, renderPage } from './page.mjs'
 import { onSettingsChange, publicSettings, readSettings, restartPending, secretVault, setting, settingsDir, updateSettings } from './settings.mjs'
 import { connectorKeychain, scopedVault } from './secrets.mjs'
@@ -3337,6 +3338,7 @@ const workDesk = createWorkDesk({
   notifier,
   sendTargets: () => webhooks.targets(),
   sendMessage: ({ target, text }) => webhooks.sendTool({ target, text }),
+  webSearch: createWebSearch({ apiKey: () => setting('BRAVE_SEARCH_API_KEY') }),
 })
 const workRoutes = createWorkRoutes({ desk: workDesk, gate: () => (killSwitch.isFrozen() ? 'JARVIS is frozen by the kill switch.' : null) })
 if (notifier) setInterval(() => { try { workDesk.tick() } catch { /* a reminder is optional */ } }, 10 * 60_000).unref()

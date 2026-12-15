@@ -1,11 +1,11 @@
 /** Pure helpers for Settings → Work (the work desk, plan 33): page addresses, counts and card text. */
 
-export interface WorkStats { enabled: boolean; cards?: number; due?: number; samples?: number; approvedSamples?: number; drafts?: number }
+export interface WorkStats { enabled: boolean; searchConfigured?: boolean; cards?: number; due?: number; samples?: number; approvedSamples?: number; drafts?: number }
 export interface WorkSample { id: string; approved: boolean; chars: number; preview: string }
 export interface WorkDraft { id: string; to: string; text: string; state: 'pending' | 'approved' | 'sent'; createdAt: number }
 export interface SendTarget { id: string; name: string; host: string }
 export interface WorkCard { id: string; question: string; answer: string; noteId: string }
-export interface WorkReport { ok: boolean; reason?: string; markdown?: string; file?: string | null; droppedClaims?: number; unreachable?: number }
+export interface WorkReport { ok: boolean; reason?: string; markdown?: string; file?: string | null; droppedClaims?: number; unreachable?: number; searched?: boolean }
 
 export const MAX_URLS = 6
 export const MAX_NOTE_ID = 120
