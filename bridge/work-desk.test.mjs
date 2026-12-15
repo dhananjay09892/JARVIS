@@ -202,3 +202,45 @@ test('send: refuses with no sender, when switched off, and for over-long text', 
     assert.deepEqual(long.desk.sendTargets().targets, [])
   } finally { long.done() }
 })
+
+test('research with no addresses: refuses without a search key, never searches', async () => {
+  const s = setup()
+  try {
+    const out = await s.desk.research({ question: 'How tall is the tower?', urls: [] })
+    assert.equal(out.ok, false)
+    assert.match(out.reason, /web search key/)
+    assert.equal(s.desk.stats().searchConfigured, false)
+  } finally { s.done() }
+})
+
+test('research with no addresses finds pages by web search and reads them through the fetcher', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'work-'))
+  const asked = []
+  const webSearch = { configured: () => true, find: async (q, n) => { asked.push([q, n]); return ['https://a.example/x', 'https://b.example/y', 'https://dead.example/'] } }
+  const desk = createWorkDesk({ dir, enabled: () => true, generate: async (r) => model(r), fetchPage, webSearch })
+  try {
+    const out = await desk.research({ question: 'How tall is the tower?', urls: [] })
+    assert.equal(out.ok, true)
+    assert.equal(out.searched, true)
+    assert.equal(out.unreachable, 1)
+    assert.match(out.markdown, /https:\/\/a\.example\/x/)
+    assert.deepEqual(asked, [['How tall is the tower?', 6]])
+    assert.equal(desk.stats().searchConfigured, true)
+    // named pages win: no search is made
+    const named = await desk.research({ question: 'How tall is the tower?', urls: ['https://a.example/x'] })
+    assert.equal(named.searched, false)
+    assert.equal(asked.length, 1)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+test('a failing or empty web search gives a plain reason', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'work-'))
+  try {
+    const bad = createWorkDesk({ dir, enabled: () => true, generate: async (r) => model(r), fetchPage, webSearch: { configured: () => true, find: async () => { throw new Error('boom key-secret') } } })
+    const r1 = await bad.research({ question: 'q', urls: [] })
+    assert.equal(r1.ok, false)
+    assert.doesNotMatch(r1.reason, /secret/)
+    const none = createWorkDesk({ dir, enabled: () => true, generate: async (r) => model(r), fetchPage, webSearch: { configured: () => true, find: async () => [] } })
+    assert.match((await none.research({ question: 'q', urls: [] })).reason, /no pages/)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})

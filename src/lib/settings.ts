@@ -3,6 +3,7 @@ import { probeCapabilities } from './capabilities'
 
 export type PublicSettings = {
   ELEVENLABS_API_KEY_set: boolean
+  BRAVE_SEARCH_API_KEY_set: boolean
   /** Whether a Claude API key is saved (ADR 001, Q42). The key itself never reaches the page. */
   ANTHROPIC_API_KEY_set: boolean
   /** 'subscription' | 'apikey' — how Claude is paid for. '' means the default (subscription). */

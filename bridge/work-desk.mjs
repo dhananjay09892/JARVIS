@@ -2,7 +2,8 @@
  * Knowledge-work desk (plan 33 phases 4, 5 and 7, task Q140): joins the research
  * mission, the writing-style loop and the study deck behind one switch.
  *
- *   research  the owner names the pages; each is fetched through the guarded
+ *   research  the owner names the pages (or, with their own search key, the
+ *             desk finds some); each is fetched through the guarded
  *             fetcher, claims are kept only if their quote is on the page, and
  *             the cited report is saved to a research folder.
  *   writing   approved style samples (kept locally) shape a draft; the draft is
@@ -67,8 +68,9 @@ const sampleId = (text) => createHash('sha256').update(text).digest('hex').slice
  * @param {{submit: (n: object) => unknown} | null} [o.notifier]
  * @param {() => {id: string, name: string, host?: string}[]} [o.sendTargets] the owner's own send targets (allow-list)
  * @param {((m: {target: string, text: string}) => Promise<{sent: boolean, reason?: string}>) | null} [o.sendMessage] the policy-checked sender
+ * @param {{configured: () => boolean, find: (q: string, n?: number) => Promise<string[]>} | null} [o.webSearch] finds page addresses for a question (Q147); null: only owner-named pages
  */
-export function createWorkDesk({ dir, enabled, generate, fetchPage, notifier = null, sendTargets = () => [], sendMessage = null, now = () => Date.now() }) {
+export function createWorkDesk({ dir, enabled, generate, fetchPage, notifier = null, sendTargets = () => [], sendMessage = null, webSearch = null, now = () => Date.now() }) {
   const samplesFile = join(dir, 'style-samples.json')
   const remindFile = join(dir, 'study-reminder.json')
   let samples = []
@@ -102,9 +104,16 @@ export function createWorkDesk({ dir, enabled, generate, fetchPage, notifier = n
     // -- research ----------------------------------------------------------
     async research({ question, urls }) {
       if (!enabled()) return off()
-      const list = [...new Set((Array.isArray(urls) ? urls : []).filter((u) => typeof u === 'string').map((u) => u.trim()).filter(Boolean))].slice(0, MAX_URLS)
+      let list = [...new Set((Array.isArray(urls) ? urls : []).filter((u) => typeof u === 'string').map((u) => u.trim()).filter(Boolean))].slice(0, MAX_URLS)
       if (!clip(question, 400)) return { ok: false, reason: 'Send a question.' }
-      if (!list.length) return { ok: false, reason: 'Send at least one page address (https).' }
+      let searched = false
+      if (!list.length) {
+        // No addresses: look for pages, only if the owner set up a search key.
+        if (!webSearch?.configured()) return { ok: false, reason: 'Send at least one page address (https), or add a web search key in Settings → Work.' }
+        try { list = (await webSearch.find(clip(question, 400), MAX_URLS)).slice(0, MAX_URLS) } catch { return { ok: false, reason: 'The web search did not work. Try again, or name the pages yourself.' } }
+        if (!list.length) return { ok: false, reason: 'The web search found no pages for that question.' }
+        searched = true
+      }
       let failed = 0
       const run = createResearchMission({
         dir: join(dir, 'research'),
@@ -123,7 +132,7 @@ export function createWorkDesk({ dir, enabled, generate, fetchPage, notifier = n
         },
       })
       const out = await run.run(question)
-      return out.ok ? { ...out, unreachable: failed } : out
+      return out.ok ? { ...out, unreachable: failed, searched } : out
     },
     // -- writing style -----------------------------------------------------
     addSample(text) {
@@ -212,7 +221,7 @@ export function createWorkDesk({ dir, enabled, generate, fetchPage, notifier = n
     forgetNote: (noteId) => ({ ok: true, removed: deck.forget(String(noteId ?? '')) }),
     stats() {
       const all = deck.all()
-      return { enabled: enabled(), cards: all.length, due: enabled() ? deck.due(1000).length : 0, samples: samples.length, approvedSamples: samples.filter((s) => s.approved).length, drafts: gate.list().length }
+      return { enabled: enabled(), searchConfigured: webSearch?.configured() === true, cards: all.length, due: enabled() ? deck.due(1000).length : 0, samples: samples.length, approvedSamples: samples.filter((s) => s.approved).length, drafts: gate.list().length }
     },
     /** At most one study reminder a day, through the notification policy; never speaks by itself. */
     tick() {

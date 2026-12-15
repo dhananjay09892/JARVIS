@@ -367,6 +367,18 @@ const DEFS = [
     visibleIn: 'advanced',
   },
   {
+    id: 'BRAVE_SEARCH_API_KEY',
+    section: 'context',
+    label: 'Web search key (Brave Search)',
+    help: 'Optional. Lets the work desk find pages for a research question when you name none. The question text is sent to Brave Search with your key; the key stays on this computer. Empty: the desk only reads pages you name.',
+    type: 'secret',
+    pattern: /^[\w-]{8,200}$/,
+    default: '',
+    risk: 'sensitive',
+    apply: 'live',
+    visibleIn: 'advanced',
+  },
+  {
     id: 'JARVIS_MEETINGS',
     section: 'memory',
     label: 'Meeting minutes',
