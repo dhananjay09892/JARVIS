@@ -67,12 +67,16 @@ export const CHANNEL_SETTINGS = Object.freeze([
   'FEISHU_ENCRYPT_KEY',
   'FEISHU_REGION',
   'JARVIS_FEISHU_DAILY_CAP',
+  'JARVIS_GOOGLE_CHAT',
+  'GOOGLE_CHAT_SERVICE_ACCOUNT',
+  'GOOGLE_CHAT_PROJECT_NUMBER',
+  'JARVIS_GOOGLE_CHAT_DAILY_CAP',
   'JARVIS_CHANNEL_PRIVATE_TELEGRAM',
   'JARVIS_CHANNEL_LIMITS',
 ])
 
 /** Adapters this build has, and the setting that switches each on. */
-export const CHANNEL_SWITCHES = Object.freeze({ telegram: 'JARVIS_TELEGRAM', slack: 'JARVIS_SLACK', discord: 'JARVIS_DISCORD', sms: 'JARVIS_SMS', email: 'JARVIS_EMAIL', whatsapp: 'JARVIS_WHATSAPP', signal: 'JARVIS_SIGNAL', bluebubbles: 'JARVIS_BLUEBUBBLES', feishu: 'JARVIS_FEISHU', gmail: 'JARVIS_GMAIL' })
+export const CHANNEL_SWITCHES = Object.freeze({ telegram: 'JARVIS_TELEGRAM', slack: 'JARVIS_SLACK', discord: 'JARVIS_DISCORD', sms: 'JARVIS_SMS', email: 'JARVIS_EMAIL', whatsapp: 'JARVIS_WHATSAPP', signal: 'JARVIS_SIGNAL', bluebubbles: 'JARVIS_BLUEBUBBLES', feishu: 'JARVIS_FEISHU', google_chat: 'JARVIS_GOOGLE_CHAT', gmail: 'JARVIS_GMAIL' })
 /**
  * What each adapter needs set before it starts: vault secrets (for SMS also the
  * number and the public webhook address).
@@ -89,6 +93,7 @@ const SECRETS = Object.freeze({
   // No vault secrets: the Google sign-in (its own OAuth grant) is what it needs.
   gmail: [],
   feishu: ['FEISHU_APP_ID', 'FEISHU_APP_SECRET', 'FEISHU_VERIFICATION_TOKEN', 'FEISHU_ENCRYPT_KEY'],
+  google_chat: ['GOOGLE_CHAT_SERVICE_ACCOUNT', 'GOOGLE_CHAT_PROJECT_NUMBER'],
 })
 
 const BUS_TOPIC = { received: 'channel.received', rejected: 'channel.rejected', sent: 'channel.sent' }
@@ -334,6 +339,8 @@ export function createChannelService({
     }
     channels.feishu.cap = Number.parseInt(String(setting('JARVIS_FEISHU_DAILY_CAP') ?? ''), 10) || 100
     channels.feishu.sentToday = channels.feishu.health?.sentToday ?? null
+    channels.google_chat.cap = Number.parseInt(String(setting('JARVIS_GOOGLE_CHAT_DAILY_CAP') ?? ''), 10) || 100
+    channels.google_chat.sentToday = channels.google_chat.health?.sentToday ?? null
     return {
       enabled: masterOn(),
       privateTelegram: setting('JARVIS_CHANNEL_PRIVATE_TELEGRAM') !== '0',
