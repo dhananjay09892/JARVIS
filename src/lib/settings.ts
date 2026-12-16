@@ -197,6 +197,13 @@ export type PublicSettings = {
   FEISHU_REGION: string
   /** The most Feishu messages JARVIS sends in a day. '' means the default (100). */
   JARVIS_FEISHU_DAILY_CAP: string
+  /** '1' | '0' — Google Chat. '' means the default (off). */
+  JARVIS_GOOGLE_CHAT: string
+  /** Whether the Google Chat service-account key is saved. The key itself never reaches the page. */
+  GOOGLE_CHAT_SERVICE_ACCOUNT_set: boolean
+  GOOGLE_CHAT_PROJECT_NUMBER_set: boolean
+  /** The most Google Chat messages JARVIS sends in a day. '' means the default (100). */
+  JARVIS_GOOGLE_CHAT_DAILY_CAP: string
   /** 'N/min,M/day' per paired person. '' means the default (20/min,300/day). */
   JARVIS_CHANNEL_LIMITS: string
   setupDone: string

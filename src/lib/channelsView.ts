@@ -26,7 +26,7 @@ export type ChannelNumber = {
 }
 
 export type ChannelCardSpec = {
-  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles' | 'feishu' | 'gmail'
+  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles' | 'feishu' | 'gmail' | 'google_chat'
   title: string
   /** Per-channel on/off switch. */
   switchSetting: string
@@ -281,6 +281,32 @@ export const CHANNEL_CARDS: readonly ChannelCardSpec[] = [
     testName: (u) => (u ? `Gmail mailbox ${u}` : 'your Gmail mailbox'),
     pairInstruction: (code) => `Email /pair ${code} to the Gmail address you signed in with, from your own address, within 10 minutes. Use the code as the whole message.`,
     accountNoun: 'email address',
+  },
+  {
+    id: 'google_chat',
+    title: 'Google Chat',
+    switchSetting: 'JARVIS_GOOGLE_CHAT',
+    switchLabel: 'Use my Google Chat app',
+    secrets: [
+      { setting: 'GOOGLE_CHAT_SERVICE_ACCOUNT', label: 'Service-account key', placeholder: 'Paste the whole JSON key file of your Chat app\'s service account' },
+      { setting: 'GOOGLE_CHAT_PROJECT_NUMBER', label: 'Project number', placeholder: 'The digits of your Google Cloud project number', plain: true },
+    ],
+    intro:
+      'Message JARVIS from Google Chat through your own Chat app. Only direct messages from people you pair are answered; spaces are ignored. Point the app\'s HTTP endpoint at a public web address ending in /inbound/google_chat (a relay or tunnel you set up). Google keeps these messages.',
+    noPrivateNote: 'Over Google Chat JARVIS never sends answers from your mail, calendar or files, and never asks for approvals. Look in the app for those.',
+    numbers: [
+      {
+        setting: 'JARVIS_GOOGLE_CHAT_DAILY_CAP',
+        label: 'Messages JARVIS may send per day',
+        fallback: '100',
+        pattern: /^[1-9]\d{0,4}$/,
+        hint: 'A whole number from 1 to 99999.',
+        per: 'day',
+      },
+    ],
+    testName: () => 'your Google Chat app',
+    pairInstruction: (code) => `Send /pair ${code} to your JARVIS app in a direct message on Google Chat, from your own account, within 10 minutes.`,
+    accountNoun: 'Google Chat account',
   },
 ]
 

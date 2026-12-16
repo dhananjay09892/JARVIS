@@ -36,6 +36,7 @@ export const ADAPTERS = Object.freeze({
   bluebubbles: () => import('./bluebubbles.mjs'),
   gmail: () => import('./gmail.mjs'),
   feishu: () => import('./feishu.mjs'),
+  google_chat: () => import('./google_chat.mjs'),
 })
 
 export const REPLIES = Object.freeze({
