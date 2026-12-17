@@ -204,6 +204,13 @@ export type PublicSettings = {
   GOOGLE_CHAT_PROJECT_NUMBER_set: boolean
   /** The most Google Chat messages JARVIS sends in a day. '' means the default (100). */
   JARVIS_GOOGLE_CHAT_DAILY_CAP: string
+  /** '1' | '0' — LINE. '' means the default (off). */
+  JARVIS_LINE: string
+  /** Whether the LINE channel secret and access token are saved. The values never reach the page. */
+  LINE_CHANNEL_SECRET_set: boolean
+  LINE_CHANNEL_ACCESS_TOKEN_set: boolean
+  /** The most LINE messages JARVIS sends in a day. '' means the default (50). */
+  JARVIS_LINE_DAILY_CAP: string
   /** 'N/min,M/day' per paired person. '' means the default (20/min,300/day). */
   JARVIS_CHANNEL_LIMITS: string
   setupDone: string
