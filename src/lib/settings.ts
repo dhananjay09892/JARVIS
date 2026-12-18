@@ -205,6 +205,13 @@ export type PublicSettings = {
   GOOGLE_CHAT_PROJECT_NUMBER_set: boolean
   /** The most Google Chat messages JARVIS sends in a day. '' means the default (100). */
   JARVIS_GOOGLE_CHAT_DAILY_CAP: string
+  /** '1' | '0' — Matrix, with a bot account on your own homeserver. '' means the default (off). */
+  JARVIS_MATRIX: string
+  /** Whether the Matrix homeserver address and the bot access token are saved. Neither reaches the page. */
+  MATRIX_HOMESERVER_set: boolean
+  MATRIX_ACCESS_TOKEN_set: boolean
+  /** The most Matrix messages JARVIS sends in a day. '' means the default (100). */
+  JARVIS_MATRIX_DAILY_CAP: string
   /** 'N/min,M/day' per paired person. '' means the default (20/min,300/day). */
   JARVIS_CHANNEL_LIMITS: string
   setupDone: string

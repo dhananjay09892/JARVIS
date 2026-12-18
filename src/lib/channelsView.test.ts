@@ -251,3 +251,24 @@ test('Gmail card: signs in with Google instead of tokens, nothing to clear, and 
   assert.equal(signInNote({ tokenSet: false, signIn: { available: true, state: 'attention', detail: 'You did not give every permission.' } }), 'You did not give every permission.')
   assert.match(signInNote(undefined), /not available/)
 })
+
+test('Matrix card: address and token cleared together, no private answers, daily cap matches the registry', () => {
+  const matrix = channelCard('matrix')!
+  const fields = ['MATRIX_HOMESERVER', 'MATRIX_ACCESS_TOKEN']
+  assert.deepEqual(matrix.secrets.map((s) => s.setting), fields)
+  assert.deepEqual(clearPatch(matrix), Object.fromEntries(fields.map((f) => [f, ''])))
+  assert.deepEqual(switchPatch(matrix, true), { JARVIS_MATRIX: '1' })
+  assert.deepEqual(privatePatch(matrix, true), {}, 'nothing can turn private answers on for Matrix')
+  assert.match(matrix.noPrivateNote ?? '', /never sends answers from your mail/)
+  assert.match(matrix.intro, /not supported/)
+  assert.match(matrix.pairInstruction('ABCD2345'), /\/pair ABCD2345/)
+  assert.equal(matrix.testName!('@jarvis'), 'Matrix account @jarvis')
+  assert.equal(matrix.testName!(undefined), 'your Matrix bot account')
+  assert.equal(tokenPatch(matrix.secrets[0], ' https://matrix.example.org ')?.MATRIX_HOMESERVER, 'https://matrix.example.org')
+
+  const cap = matrix.numbers![0]
+  assert.deepEqual(numberPatch(cap, ' 25 '), { JARVIS_MATRIX_DAILY_CAP: '25' })
+  const reg = (Array.isArray(REGISTRY) ? REGISTRY : Object.values(REGISTRY)).find((r: { id: string }) => r.id === cap.setting) as { pattern: RegExp; default: string }
+  assert.equal(reg.pattern.source, cap.pattern.source)
+  assert.equal(reg.default, cap.fallback)
+})
