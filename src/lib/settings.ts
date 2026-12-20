@@ -4,6 +4,7 @@ import { probeCapabilities } from './capabilities'
 export type PublicSettings = {
   ELEVENLABS_API_KEY_set: boolean
   BRAVE_SEARCH_API_KEY_set: boolean
+  HOME_ASSISTANT_TOKEN_set: boolean
   /** Whether a Claude API key is saved (ADR 001, Q42). The key itself never reaches the page. */
   ANTHROPIC_API_KEY_set: boolean
   /** 'subscription' | 'apikey' — how Claude is paid for. '' means the default (subscription). */
@@ -92,6 +93,11 @@ export type PublicSettings = {
   /** '1' | '0' — the work desk: research, writing in your style, study cards (Q140). '' means the default (off). */
   JARVIS_ADMIN_VAULT: string
   JARVIS_WORK: string
+  /** '1' | '0' — Home Assistant, read and (with writes on) switch allowed devices (Q102). '' means the default (off). */
+  JARVIS_HOME_ASSISTANT: string
+  JARVIS_HOME_ASSISTANT_URL: string
+  /** Allowed entity ids, "light.a,switch.b" or 'none'. */
+  JARVIS_HOME_ASSISTANT_ENTITIES: string
   /** '1' | '0' — meeting capture and minutes (plan 33, Q97). '' means the default (off). */
   JARVIS_MEETINGS: string
   /** Days to keep saved minutes, 1 to 365. '' means the default (30). */

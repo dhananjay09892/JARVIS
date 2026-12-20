@@ -45,6 +45,8 @@ import { createSkillRoutes } from './skill-routes.mjs'
 import { createSkillHost } from './skill-host.mjs'
 import { createAdminVault, VAULT_SETTINGS } from './admin-vault.mjs'
 import { createVaultRoutes, vaultLocalReply, VAULT_BODY_LIMIT } from './admin-vault-routes.mjs'
+import { createHomeAssistant, parseAllowList } from './home-assistant.mjs'
+import { createHomeRoutes } from './home-assistant-routes.mjs'
 import { createKnowledgeBase, parseSources, KNOWLEDGE_SETTINGS } from './knowledge-base.mjs'
 import { createMeetingBriefs, createFollowUps } from './meeting-briefs.mjs'
 import { createTaskDrafts } from './meeting-tasks.mjs'
@@ -2050,6 +2052,35 @@ const handleRequest = async (req, res) => {
     return out ? json(out.status, out.body) : json(404, { ok: false })
   }
 
+  // ---- Home Assistant (plan 09 phase 1, Q102) -------------------------------
+  // Counts are open; everything else needs one of our own pages (an allowed Origin).
+  if (requestUrl.pathname.startsWith('/home/')) {
+    const json = (status, out) => {
+      res.writeHead(status, { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' })
+      return res.end(JSON.stringify(out))
+    }
+    if (!(req.method === 'GET' && requestUrl.pathname === '/home/stats') && !origin) {
+      res.writeHead(403, cors)
+      return res.end('forbidden')
+    }
+    let body = null
+    if (req.method === 'POST') {
+      if (killSwitch.isFrozen()) return json(423, { ok: false, reason: 'JARVIS is frozen by the kill switch.' })
+      let raw = ''
+      for await (const chunk of req) {
+        raw += chunk
+        if (raw.length > 64 * 1024) {
+          req.destroy()
+          res.writeHead(400, cors)
+          return res.end('body too large')
+        }
+      }
+      try { body = raw ? JSON.parse(raw) : {} } catch { body = null }
+    }
+    const out = await homeRoutes.handle({ method: req.method, path: requestUrl.pathname, body })
+    return out ? json(out.status, out.body) : json(404, { ok: false })
+  }
+
   // ---- Work desk (plan 33 phases 4, 5, 7; Q140) -----------------------------
   // Counts are open like the other stats; everything else needs one of our own
   // pages (an allowed Origin). There is no route that sends a draft.
@@ -3352,6 +3383,24 @@ const adminVault = () => (vaultStore ??= createAdminVault({
   enabled: vaultOn,
 }))
 const vaultRoutes = createVaultRoutes({ vault: adminVault, enabled: vaultOn })
+
+/**
+ * Home Assistant (plan 09 phase 1, Q102; see bridge/home-assistant.mjs). Off until
+ * switched on. Only devices on the allow-list can be read or switched, switching
+ * needs general writes, and the token comes from the secret store.
+ */
+const homeAssistant = createHomeAssistant({
+  enabled: () => setting('JARVIS_HOME_ASSISTANT') === '1',
+  url: () => setting('JARVIS_HOME_ASSISTANT_URL') ?? '',
+  token: () => setting('HOME_ASSISTANT_TOKEN') ?? null,
+  allowed: () => parseAllowList(setting('JARVIS_HOME_ASSISTANT_ENTITIES') ?? ''),
+  allowWrites: () => ALLOW_WRITES,
+})
+const homeRoutes = createHomeRoutes({
+  home: () => homeAssistant,
+  getAllowed: () => parseAllowList(setting('JARVIS_HOME_ASSISTANT_ENTITIES') ?? ''),
+  setAllowed: (text) => updateSettings({ JARVIS_HOME_ASSISTANT_ENTITIES: text }),
+})
 
 /**
  * Knowledge base (plan 33 phase 1, Q96; see bridge/knowledge-base.mjs). Off

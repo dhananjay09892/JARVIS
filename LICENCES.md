@@ -177,6 +177,7 @@ actor or any person without documented consent.
 | Anthropic (Claude subscription or API key) | The brain | Consumer or Commercial Terms, Usage Policy; credential rules in B2 / Q15 | 2026-10-23 |
 | ElevenLabs (optional key) | TTS and Scribe STT | B5 | 2026-10-23 |
 | Brave Search API (optional key, the user's own) | Work desk: finds page addresses for a research question; only the question text is sent | Brave Search API terms apply to the user's own plan; no Brave content is stored or redistributed, only result addresses are used | 2026-12-15 |
+| Home Assistant (the user's own server, optional) | Smart home: JARVIS calls its REST API on the address and with the token the user gives, for the devices the user allows; nothing of Home Assistant is bundled or redistributed | Home Assistant core is Apache-2.0 and its API is meant for this use; the user's own installation and any cloud add-ons keep their own terms | 2026-12-20 |
 | Browser speech recognition (Google in Chrome, Microsoft in Edge) | STT without an ElevenLabs key; the wake word too only when cloud listening is on (offline wake word off or failed) | The browser vendor's terms; audio leaves the machine (see DISCLAIMER and plan 02) | 2026-10-23 |
 | Hugging Face, Google storage, Google Fonts | Model and font downloads | Public CDNs; no account | 2026-10-23 |
 | MCP connectors in `src/config.ts` (Zapier, Notion, Linear, GitHub, Stripe, Sentry) | Optional tools | Each vendor's terms, with the user's own account | 2026-10-23 |
