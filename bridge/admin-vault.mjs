@@ -29,6 +29,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { homedir } from 'node:os'
 import { extname, join } from 'node:path'
 import { extractDocument } from './doc-extract.mjs'
+import { parseObligation } from './admin-obligations.mjs'
 import { isReadName, isVetoed, neverRuleFor } from './policy.mjs'
 
 export const VAULT_SETTINGS = Object.freeze({ enabled: 'JARVIS_ADMIN_VAULT' })
@@ -249,6 +250,7 @@ export function createAdminVault({ dir = defaultVaultDir(), keyStore, enabled = 
         id, status, note, filedAt: new Date(now()).toISOString(),
         source: { name: String(name).slice(0, 120), sha256, bytes: data.length },
         vendor: fields.vendor, date: fields.date, total: fields.total, currency: fields.currency, category: fields.category,
+        obligation: body ? parseObligation(body) : null,
         text: body,
       }
       mkdirSync(join(dir, 'docs'), { recursive: true })
@@ -276,6 +278,11 @@ export function createAdminVault({ dir = defaultVaultDir(), keyStore, enabled = 
         if (!Number.isFinite(n) || n <= 0) throw new Error('A total must be a positive number.')
         set('total', n)
       }
+      if (edits.due != null) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(edits.due) || !ok(+edits.due.slice(0, 4), +edits.due.slice(5, 7), +edits.due.slice(8), '', false)) throw new Error('A due date must be YYYY-MM-DD.')
+        rec.obligation = { ...(rec.obligation ?? { kind: 'other', amount: null, autopay: null }), due: { value: edits.due, line: null, text: 'confirmed by you' } }
+      } else if (rec.obligation?.due) delete rec.obligation.due.ambiguous
+      if (edits.kind != null && rec.obligation) rec.obligation.kind = String(edits.kind).slice(0, 20)
       if (edits.currency != null) rec.currency = String(edits.currency).toUpperCase().slice(0, 3)
       rec.status = 'confirmed'
       writeIndex(records)

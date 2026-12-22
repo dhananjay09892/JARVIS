@@ -44,6 +44,7 @@ import { createSkillRunner } from './skill-runner.mjs'
 import { createSkillRoutes } from './skill-routes.mjs'
 import { createSkillHost } from './skill-host.mjs'
 import { createAdminVault, VAULT_SETTINGS } from './admin-vault.mjs'
+import { createObligationWatcher } from './admin-obligations.mjs'
 import { createVaultRoutes, vaultLocalReply, VAULT_BODY_LIMIT } from './admin-vault-routes.mjs'
 import { createKnowledgeBase, parseSources, KNOWLEDGE_SETTINGS } from './knowledge-base.mjs'
 import { createMeetingBriefs, createFollowUps } from './meeting-briefs.mjs'
@@ -3377,6 +3378,15 @@ const adminVault = () => (vaultStore ??= createAdminVault({
   enabled: vaultOn,
 }))
 const vaultRoutes = createVaultRoutes({ vault: adminVault, enabled: vaultOn })
+// Renewal and expiry alerts go through the notification policy, once each, and only while the vault is on.
+const obligationWatcher = createObligationWatcher({
+  records: () => adminVault().list(),
+  enabled: vaultOn,
+  notify: (n) => notifier?.submit(n),
+})
+if (notifier) {
+  setInterval(() => { try { obligationWatcher.tick() } catch { /* a locked or missing vault stays quiet */ } }, 60 * 60_000).unref()
+}
 
 /**
  * Knowledge base (plan 33 phase 1, Q96; see bridge/knowledge-base.mjs). Off
