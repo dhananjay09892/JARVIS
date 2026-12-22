@@ -10,6 +10,7 @@
  * here pays, sends or transfers.
  */
 import { describe } from './admin-vault.mjs'
+import { findSubscriptions, listObligations, parseStatementCsv } from './admin-obligations.mjs'
 
 /** Largest JSON body the upload route reads (a 20 MB file as base64, plus a little). */
 export const VAULT_BODY_LIMIT = 28 * 1024 * 1024
@@ -25,7 +26,7 @@ const line = (r) => {
   return `${d.vendor ?? 'unknown vendor'}, ${d.date ?? 'no date'}, ${money(r)}${flag} — from ${d.source}`
 }
 
-export function createVaultRoutes({ vault, enabled = () => false } = {}) {
+export function createVaultRoutes({ vault, enabled = () => false, now = () => Date.now() } = {}) {
   const off = { status: 200, body: { ok: false, reason: 'The document vault is switched off.' } }
   const fail = (status, reason) => ({ status, body: { ok: false, reason } })
   const guard = (fn) => {
@@ -41,6 +42,10 @@ export function createVaultRoutes({ vault, enabled = () => false } = {}) {
         if (!enabled()) return off
         const r = guard(() => ({ status: 200, body: { ok: true, records: vault().list().map(describe) } }))
         return r
+      }
+      if (method === 'GET' && path === '/vault/obligations') {
+        if (!enabled()) return off
+        return guard(() => ({ status: 200, body: { ok: true, ...listObligations(vault().list(), { now: now() }) } }))
       }
       if (method !== 'POST') return null
       if (!enabled()) return off
@@ -63,6 +68,15 @@ export function createVaultRoutes({ vault, enabled = () => false } = {}) {
       if (path === '/vault/remove') {
         if (typeof body.id !== 'string') return fail(400, 'Send the record id.')
         return guard(() => ({ status: 200, body: { ok: true, removed: vault().remove(body.id) } }))
+      }
+      if (path === '/vault/subscriptions') {
+        // A statement is read in memory and dropped; it is never filed.
+        if (typeof body.csv !== 'string' || !body.csv.trim()) return fail(400, 'Send the statement as CSV text.')
+        return guard(() => {
+          const read = parseStatementCsv(body.csv)
+          if (read.reason) return fail(400, read.reason)
+          return { status: 200, body: { ok: true, skipped: read.skipped, ...findSubscriptions(read.rows) } }
+        })
       }
       if (path === '/vault/ask') {
         if (typeof body.question !== 'string' || !body.question.trim()) return fail(400, 'Send a question.')

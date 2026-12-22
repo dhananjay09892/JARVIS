@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { BACKEND, BRIDGE_HTTP_URL } from '../config'
 import { Agents } from './Agents'
 import { Skills } from './Skills'
+import { Documents } from './Documents'
 import { Knowledge } from './Knowledge'
 import { Meetings } from './Meetings'
 import { Work } from './Work'
@@ -446,6 +447,7 @@ export function Settings() {
       </label>
       <p className="mem-note">Only what you tick here is added, and it goes to the brain you use.</p>
       <Knowledge settings={s} busy={busy} patchSetting={patchSetting} />
+      <Documents settings={s} busy={busy} patchSetting={patchSetting} />
       <Meetings settings={s} busy={busy} patchSetting={patchSetting} />
       <Work settings={s} busy={busy} patchSetting={patchSetting} />
     </>

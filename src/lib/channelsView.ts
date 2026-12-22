@@ -26,7 +26,7 @@ export type ChannelNumber = {
 }
 
 export type ChannelCardSpec = {
-  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles' | 'feishu' | 'gmail' | 'google_chat' | 'matrix'
+  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles' | 'feishu' | 'gmail' | 'google_chat' | 'line' | 'matrix'
   title: string
   /** Per-channel on/off switch. */
   switchSetting: string
@@ -307,6 +307,32 @@ export const CHANNEL_CARDS: readonly ChannelCardSpec[] = [
     testName: () => 'your Google Chat app',
     pairInstruction: (code) => `Send /pair ${code} to your JARVIS app in a direct message on Google Chat, from your own account, within 10 minutes.`,
     accountNoun: 'Google Chat account',
+  },
+  {
+    id: 'line',
+    title: 'LINE',
+    switchSetting: 'JARVIS_LINE',
+    switchLabel: 'Use my LINE channel',
+    secrets: [
+      { setting: 'LINE_CHANNEL_SECRET', label: 'Channel secret', placeholder: 'The channel secret from the LINE Developers console (Basic settings)' },
+      { setting: 'LINE_CHANNEL_ACCESS_TOKEN', label: 'Channel access token', placeholder: 'The long-lived channel access token (Messaging API tab)' },
+    ],
+    intro:
+      'Message JARVIS from LINE through your own Messaging API channel. Only one-to-one chats with people you pair are answered; groups are ignored. Point the channel\'s webhook URL at a public web address ending in /inbound/line (a relay or tunnel you set up). LINE keeps these messages, and its free plan limits how many messages a bot may push each month.',
+    noPrivateNote: 'Over LINE JARVIS never sends answers from your mail, calendar or files, and never asks for approvals. Look in the app for those.',
+    numbers: [
+      {
+        setting: 'JARVIS_LINE_DAILY_CAP',
+        label: 'Messages JARVIS may send per day',
+        fallback: '50',
+        pattern: /^[1-9]\d{0,4}$/,
+        hint: 'A whole number from 1 to 99999.',
+        per: 'day',
+      },
+    ],
+    testName: () => 'your LINE channel',
+    pairInstruction: (code) => `Send /pair ${code} to your JARVIS channel in a one-to-one LINE chat, from your own account, within 10 minutes.`,
+    accountNoun: 'LINE account',
   },
   {
     id: 'matrix',

@@ -37,6 +37,7 @@ export const ADAPTERS = Object.freeze({
   gmail: () => import('./gmail.mjs'),
   feishu: () => import('./feishu.mjs'),
   google_chat: () => import('./google_chat.mjs'),
+  line: () => import('./line.mjs'),
   matrix: () => import('./matrix.mjs'),
 })
 
