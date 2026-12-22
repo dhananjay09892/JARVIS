@@ -356,6 +356,17 @@ const DEFS = [
     visibleIn: 'advanced',
   },
   {
+    id: 'JARVIS_ADMIN_VAULT',
+    section: 'context',
+    label: 'Document vault',
+    help: 'Lets you file receipts and documents in an encrypted vault on this computer and ask JARVIS to find them. Each detail it reads shows where in the document it came from, and you confirm it. Receipts are answered on this computer and never sent to a brain. It cannot pay or send anything. Off: nothing is read or filed; what is already filed stays encrypted until you remove it.',
+    type: 'boolean',
+    default: '0',
+    risk: 'sensitive',
+    apply: 'live',
+    visibleIn: 'simple',
+  },
+  {
     id: 'JARVIS_WORK',
     section: 'context',
     label: 'Work desk',

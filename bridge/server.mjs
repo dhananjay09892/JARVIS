@@ -43,6 +43,8 @@ import { createSkillRegistry, createSkillSwitches } from './skill-registry.mjs'
 import { createSkillRunner } from './skill-runner.mjs'
 import { createSkillRoutes } from './skill-routes.mjs'
 import { createSkillHost } from './skill-host.mjs'
+import { createAdminVault, VAULT_SETTINGS } from './admin-vault.mjs'
+import { createVaultRoutes, vaultLocalReply, VAULT_BODY_LIMIT } from './admin-vault-routes.mjs'
 import { createKnowledgeBase, parseSources, KNOWLEDGE_SETTINGS } from './knowledge-base.mjs'
 import { createMeetingBriefs, createFollowUps } from './meeting-briefs.mjs'
 import { createTaskDrafts } from './meeting-tasks.mjs'
@@ -2043,6 +2045,36 @@ const handleRequest = async (req, res) => {
     return json(200, { ok: true, ...knowledgeBase().answer(body.question) })
   }
 
+  // ---- Document vault (plan 31 phase 1, Q148) -------------------------------
+  // The counts are open like the other stats; filing, reading, confirming and
+  // removing need one of our own pages (an allowed Origin). No route pays or sends.
+  if (requestUrl.pathname.startsWith('/vault/')) {
+    const json = (status, out) => {
+      res.writeHead(status, { ...cors, 'content-type': 'application/json', 'cache-control': 'no-store' })
+      return res.end(JSON.stringify(out))
+    }
+    if (!(req.method === 'GET' && requestUrl.pathname === '/vault/stats') && !origin) {
+      res.writeHead(403, cors)
+      return res.end('forbidden')
+    }
+    let body = null
+    if (req.method === 'POST') {
+      if (killSwitch.isFrozen()) return json(423, { ok: false, reason: 'JARVIS is frozen by the kill switch.' })
+      let raw = ''
+      for await (const chunk of req) {
+        raw += chunk
+        if (raw.length > VAULT_BODY_LIMIT) {
+          req.destroy()
+          res.writeHead(400, cors)
+          return res.end('body too large')
+        }
+      }
+      try { body = raw ? JSON.parse(raw) : {} } catch { body = null }
+    }
+    const out = vaultRoutes.handle({ method: req.method, path: requestUrl.pathname, body })
+    return out ? json(out.status, out.body) : json(404, { ok: false })
+  }
+
   // ---- Work desk (plan 33 phases 4, 5, 7; Q140) -----------------------------
   // Counts are open like the other stats; everything else needs one of our own
   // pages (an allowed Origin). There is no route that sends a draft.
@@ -3334,6 +3366,19 @@ const followUps = createFollowUps({ minutes: (id) => (meetingStore ? meetingStor
 const meetingTaskDrafts = createTaskDrafts({ minutes: (id) => (meetingStore ? meetingStore.get(id) : null) })
 
 /**
+ * Document vault (plan 31 phase 1, Q148; see bridge/admin-vault.mjs). Off until
+ * switched on. Files are encrypted with a key held in the system secret store;
+ * with no secret store the vault stays off and says so.
+ */
+let vaultStore = null
+const vaultOn = () => setting(VAULT_SETTINGS.enabled) === '1'
+const adminVault = () => (vaultStore ??= createAdminVault({
+  keyStore: scopedVault(secretVault(), 'jarvis/vault/'),
+  enabled: vaultOn,
+}))
+const vaultRoutes = createVaultRoutes({ vault: adminVault, enabled: vaultOn })
+
+/**
  * Knowledge base (plan 33 phase 1, Q96; see bridge/knowledge-base.mjs). Off
  * until switched on; reads only the folders listed in Settings. Index and
  * passages stay in one file on this computer.
@@ -4020,6 +4065,17 @@ wss.on('connection', (socket, req) => {
         // those passages, and never reaches a brain. What is saved with the
         // conversation says only that it happened, so the passages cannot come
         // back later as memory context for a brain.
+        // A question about the owner's receipts is answered from the vault, here.
+        const receipts = vaultLocalReply(msg.text, { vault: adminVault, enabled: vaultOn })
+        if (receipts) {
+          answering = id
+          stored?.start()
+          sm?.delta('(Answered on this computer from the document vault.)')
+          sm?.done({ reason: 'complete' })
+          sendTurn({ type: 'text', delta: receipts.text })
+          sendTurn({ type: 'done', text: receipts.text, costUsd: 0 })
+          return
+        }
         const local = knowledgeLocalReply(msg.text)
         if (local) {
           answering = id
