@@ -26,7 +26,7 @@ export type ChannelNumber = {
 }
 
 export type ChannelCardSpec = {
-  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles' | 'feishu' | 'gmail' | 'google_chat' | 'line'
+  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles' | 'feishu' | 'gmail' | 'google_chat' | 'line' | 'matrix'
   title: string
   /** Per-channel on/off switch. */
   switchSetting: string
@@ -333,6 +333,32 @@ export const CHANNEL_CARDS: readonly ChannelCardSpec[] = [
     testName: () => 'your LINE channel',
     pairInstruction: (code) => `Send /pair ${code} to your JARVIS channel in a one-to-one LINE chat, from your own account, within 10 minutes.`,
     accountNoun: 'LINE account',
+  },
+  {
+    id: 'matrix',
+    title: 'Matrix',
+    switchSetting: 'JARVIS_MATRIX',
+    switchLabel: 'Use my Matrix bot account',
+    secrets: [
+      { setting: 'MATRIX_HOMESERVER', label: 'Homeserver address', placeholder: 'https://matrix.example.org', plain: true },
+      { setting: 'MATRIX_ACCESS_TOKEN', label: 'Bot access token', placeholder: 'Paste the bot account\'s access token' },
+    ],
+    intro:
+      'Message JARVIS on Matrix with a bot account you made on your own homeserver (a separate account, never your own). Only one-to-one rooms with people you pair are answered; group rooms are ignored. Invite the bot to a direct message and it joins. End-to-end encrypted rooms are not supported, so turn encryption off for that room. Your homeserver sees these messages.',
+    noPrivateNote: 'Over Matrix JARVIS never sends answers from your mail, calendar or files, and never asks for approvals. Look in the app for those.',
+    numbers: [
+      {
+        setting: 'JARVIS_MATRIX_DAILY_CAP',
+        label: 'Messages JARVIS may send per day',
+        fallback: '100',
+        pattern: /^[1-9]\d{0,4}$/,
+        hint: 'A whole number from 1 to 99999.',
+        per: 'day',
+      },
+    ],
+    testName: (u) => (u ? `Matrix account ${u}` : 'your Matrix bot account'),
+    pairInstruction: (code) => `Send /pair ${code} to the JARVIS bot in a direct message on Matrix, from your own account, within 10 minutes.`,
+    accountNoun: 'Matrix account',
   },
 ]
 

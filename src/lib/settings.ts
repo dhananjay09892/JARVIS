@@ -212,6 +212,13 @@ export type PublicSettings = {
   LINE_CHANNEL_ACCESS_TOKEN_set: boolean
   /** The most LINE messages JARVIS sends in a day. '' means the default (50). */
   JARVIS_LINE_DAILY_CAP: string
+  /** '1' | '0' — Matrix, with a bot account on your own homeserver. '' means the default (off). */
+  JARVIS_MATRIX: string
+  /** Whether the Matrix homeserver address and the bot access token are saved. Neither reaches the page. */
+  MATRIX_HOMESERVER_set: boolean
+  MATRIX_ACCESS_TOKEN_set: boolean
+  /** The most Matrix messages JARVIS sends in a day. '' means the default (100). */
+  JARVIS_MATRIX_DAILY_CAP: string
   /** 'N/min,M/day' per paired person. '' means the default (20/min,300/day). */
   JARVIS_CHANNEL_LIMITS: string
   setupDone: string

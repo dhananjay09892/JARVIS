@@ -75,12 +75,16 @@ export const CHANNEL_SETTINGS = Object.freeze([
   'LINE_CHANNEL_SECRET',
   'LINE_CHANNEL_ACCESS_TOKEN',
   'JARVIS_LINE_DAILY_CAP',
+  'JARVIS_MATRIX',
+  'MATRIX_HOMESERVER',
+  'MATRIX_ACCESS_TOKEN',
+  'JARVIS_MATRIX_DAILY_CAP',
   'JARVIS_CHANNEL_PRIVATE_TELEGRAM',
   'JARVIS_CHANNEL_LIMITS',
 ])
 
 /** Adapters this build has, and the setting that switches each on. */
-export const CHANNEL_SWITCHES = Object.freeze({ telegram: 'JARVIS_TELEGRAM', slack: 'JARVIS_SLACK', discord: 'JARVIS_DISCORD', sms: 'JARVIS_SMS', email: 'JARVIS_EMAIL', whatsapp: 'JARVIS_WHATSAPP', signal: 'JARVIS_SIGNAL', bluebubbles: 'JARVIS_BLUEBUBBLES', feishu: 'JARVIS_FEISHU', google_chat: 'JARVIS_GOOGLE_CHAT', line: 'JARVIS_LINE', gmail: 'JARVIS_GMAIL' })
+export const CHANNEL_SWITCHES = Object.freeze({ telegram: 'JARVIS_TELEGRAM', slack: 'JARVIS_SLACK', discord: 'JARVIS_DISCORD', sms: 'JARVIS_SMS', email: 'JARVIS_EMAIL', whatsapp: 'JARVIS_WHATSAPP', signal: 'JARVIS_SIGNAL', bluebubbles: 'JARVIS_BLUEBUBBLES', feishu: 'JARVIS_FEISHU', google_chat: 'JARVIS_GOOGLE_CHAT', line: 'JARVIS_LINE', matrix: 'JARVIS_MATRIX', gmail: 'JARVIS_GMAIL' })
 /**
  * What each adapter needs set before it starts: vault secrets (for SMS also the
  * number and the public webhook address).
@@ -99,6 +103,7 @@ const SECRETS = Object.freeze({
   feishu: ['FEISHU_APP_ID', 'FEISHU_APP_SECRET', 'FEISHU_VERIFICATION_TOKEN', 'FEISHU_ENCRYPT_KEY'],
   google_chat: ['GOOGLE_CHAT_SERVICE_ACCOUNT', 'GOOGLE_CHAT_PROJECT_NUMBER'],
   line: ['LINE_CHANNEL_SECRET', 'LINE_CHANNEL_ACCESS_TOKEN'],
+  matrix: ['MATRIX_HOMESERVER', 'MATRIX_ACCESS_TOKEN'],
 })
 
 const BUS_TOPIC = { received: 'channel.received', rejected: 'channel.rejected', sent: 'channel.sent' }
@@ -348,6 +353,8 @@ export function createChannelService({
     channels.google_chat.sentToday = channels.google_chat.health?.sentToday ?? null
     channels.line.cap = Number.parseInt(String(setting('JARVIS_LINE_DAILY_CAP') ?? ''), 10) || 50
     channels.line.sentToday = channels.line.health?.sentToday ?? null
+    channels.matrix.cap = Number.parseInt(String(setting('JARVIS_MATRIX_DAILY_CAP') ?? ''), 10) || 100
+    channels.matrix.sentToday = channels.matrix.health?.sentToday ?? null
     return {
       enabled: masterOn(),
       privateTelegram: setting('JARVIS_CHANNEL_PRIVATE_TELEGRAM') !== '0',

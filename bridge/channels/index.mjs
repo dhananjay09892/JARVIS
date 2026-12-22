@@ -38,6 +38,7 @@ export const ADAPTERS = Object.freeze({
   feishu: () => import('./feishu.mjs'),
   google_chat: () => import('./google_chat.mjs'),
   line: () => import('./line.mjs'),
+  matrix: () => import('./matrix.mjs'),
 })
 
 export const REPLIES = Object.freeze({
