@@ -42,7 +42,7 @@ export function scopeGuard(toolScope, next = null) {
   }
 }
 
-const CHANNEL_NAMES = { telegram: 'Telegram', slack: 'Slack', discord: 'Discord', sms: 'SMS', whatsapp: 'WhatsApp', signal: 'Signal', bluebubbles: 'iMessage', feishu: 'Feishu', google_chat: 'Google Chat', email: 'email', gmail: 'Gmail' }
+const CHANNEL_NAMES = { telegram: 'Telegram', slack: 'Slack', discord: 'Discord', sms: 'SMS', whatsapp: 'WhatsApp', signal: 'Signal', bluebubbles: 'iMessage', feishu: 'Feishu', google_chat: 'Google Chat', line: 'LINE', matrix: 'Matrix', email: 'email', gmail: 'Gmail' }
 
 /**
  * The text the brain is given for a chat turn: a one-line header (who and

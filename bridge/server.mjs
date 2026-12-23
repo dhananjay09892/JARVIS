@@ -44,6 +44,8 @@ import { createSkillRunner } from './skill-runner.mjs'
 import { createSkillRoutes } from './skill-routes.mjs'
 import { createSkillHost } from './skill-host.mjs'
 import { createAdminVault, VAULT_SETTINGS } from './admin-vault.mjs'
+import { vaultAuditEntry, vaultServer } from './admin-vault-tools.mjs'
+import { createObligationWatcher } from './admin-obligations.mjs'
 import { createVaultRoutes, vaultLocalReply, VAULT_BODY_LIMIT } from './admin-vault-routes.mjs'
 import { createHomeAssistant, parseAllowList } from './home-assistant.mjs'
 import { createHomeRoutes } from './home-assistant-routes.mjs'
@@ -1853,6 +1855,31 @@ const handleRequest = async (req, res) => {
     return res.end(out.body)
   }
 
+  // ---- LINE webhook (task C60) ---------------------------------
+  // LINE (through a relay or tunnel the owner set up) posts each webhook here.
+  // No Origin and no session: the adapter checks the X-Line-Signature of the raw
+  // body against the channel secret and refuses everything else. With the LINE
+  // channel off this is a plain 404.
+  if (requestUrl.pathname === '/inbound/line') {
+    const none = { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }
+    if (req.method !== 'POST') {
+      res.writeHead(404, none)
+      return res.end()
+    }
+    let raw = ''
+    for await (const chunk of req) {
+      raw += chunk
+      if (raw.length > 256 * 1024) {
+        req.destroy()
+        res.writeHead(413, none)
+        return res.end()
+      }
+    }
+    const out = await channels.inbound('line', { method: req.method, headers: req.headers, body: raw })
+    res.writeHead(out.status, { 'content-type': out.contentType, 'cache-control': 'no-store' })
+    return res.end(out.body)
+  }
+
   // ---- Messaging channels (plan 20, Q79) --------------------------------
   // Settings → Channels: status, pairing, bindings, the token test, freeze.
   // Same Origin rule as connectors for anything that changes state.
@@ -3381,8 +3408,20 @@ const vaultOn = () => setting(VAULT_SETTINGS.enabled) === '1'
 const adminVault = () => (vaultStore ??= createAdminVault({
   keyStore: scopedVault(secretVault(), 'jarvis/vault/'),
   enabled: vaultOn,
+  audit: (event) => audit(vaultAuditEntry(event)),
 }))
+// Whether the brain may read receipts: its own switch, and only while the vault is on.
+const vaultBrainOn = () => vaultOn() && setting(VAULT_SETTINGS.brain) === '1'
 const vaultRoutes = createVaultRoutes({ vault: adminVault, enabled: vaultOn })
+// Renewal and expiry alerts go through the notification policy, once each, and only while the vault is on.
+const obligationWatcher = createObligationWatcher({
+  records: () => adminVault().list(),
+  enabled: vaultOn,
+  notify: (n) => notifier?.submit(n),
+})
+if (notifier) {
+  setInterval(() => { try { obligationWatcher.tick() } catch { /* a locked or missing vault stays quiet */ } }, 60 * 60_000).unref()
+}
 
 /**
  * Home Assistant (plan 09 phase 1, Q102; see bridge/home-assistant.mjs). Off until
@@ -3855,6 +3894,8 @@ wss.on('connection', (socket, req) => {
     jarvis_development: developmentServer(approve),
     // The camera, which unlike everything else here has to ask and wait.
     jarvis_eyes: visionServer(ask),
+    // The owner's receipts, redacted, when they switched brain access on.
+    ...(vaultBrainOn() && { jarvis_vault: vaultServer(adminVault, vaultBrainOn) }),
     // Only the voice session gets this server, so only it can start or list
     // named agents; a worker never does (agent-runtime.mjs WORKER_RULES).
     jarvis_tasks: taskServer(taskManager, { agents: switchedAgents, drafts: agentDrafter, approve: auditedApprove(approvalHub.request, audit, 'voice'), inbox: approvalInbox, schedules: missionSchedules }),

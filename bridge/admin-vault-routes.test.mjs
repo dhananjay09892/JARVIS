@@ -18,7 +18,10 @@ const post = (r, path, body) => r.handle({ method: 'POST', path, body })
 
 test('off: stats say disabled and every write is refused without touching the vault', () => {
   const { routes } = setup(false)
-  assert.deepEqual(routes.handle({ method: 'GET', path: '/vault/stats' }).body, { enabled: false })
+  const stats = routes.handle({ method: 'GET', path: '/vault/stats' }).body
+  assert.equal(stats.enabled, false)
+  assert.equal('records' in stats, false)
+  assert.ok(stats.accuracy.documents >= 20 && stats.accuracy.date >= 95 && stats.accuracy.total >= 95)
   const out = post(routes, '/vault/ingest', { name: 'a.txt', text: RECEIPT })
   assert.equal(out.body.ok, false)
   assert.match(out.body.reason, /switched off/)
