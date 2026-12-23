@@ -44,6 +44,7 @@ import { createSkillRunner } from './skill-runner.mjs'
 import { createSkillRoutes } from './skill-routes.mjs'
 import { createSkillHost } from './skill-host.mjs'
 import { createAdminVault, VAULT_SETTINGS } from './admin-vault.mjs'
+import { vaultAuditEntry, vaultServer } from './admin-vault-tools.mjs'
 import { createObligationWatcher } from './admin-obligations.mjs'
 import { createVaultRoutes, vaultLocalReply, VAULT_BODY_LIMIT } from './admin-vault-routes.mjs'
 import { createKnowledgeBase, parseSources, KNOWLEDGE_SETTINGS } from './knowledge-base.mjs'
@@ -3376,7 +3377,10 @@ const vaultOn = () => setting(VAULT_SETTINGS.enabled) === '1'
 const adminVault = () => (vaultStore ??= createAdminVault({
   keyStore: scopedVault(secretVault(), 'jarvis/vault/'),
   enabled: vaultOn,
+  audit: (event) => audit(vaultAuditEntry(event)),
 }))
+// Whether the brain may read receipts: its own switch, and only while the vault is on.
+const vaultBrainOn = () => vaultOn() && setting(VAULT_SETTINGS.brain) === '1'
 const vaultRoutes = createVaultRoutes({ vault: adminVault, enabled: vaultOn })
 // Renewal and expiry alerts go through the notification policy, once each, and only while the vault is on.
 const obligationWatcher = createObligationWatcher({
@@ -3841,6 +3845,8 @@ wss.on('connection', (socket, req) => {
     jarvis_development: developmentServer(approve),
     // The camera, which unlike everything else here has to ask and wait.
     jarvis_eyes: visionServer(ask),
+    // The owner's receipts, redacted, when they switched brain access on.
+    ...(vaultBrainOn() && { jarvis_vault: vaultServer(adminVault, vaultBrainOn) }),
     // Only the voice session gets this server, so only it can start or list
     // named agents; a worker never does (agent-runtime.mjs WORKER_RULES).
     jarvis_tasks: taskServer(taskManager, { agents: switchedAgents, drafts: agentDrafter, approve: auditedApprove(approvalHub.request, audit, 'voice'), inbox: approvalInbox, schedules: missionSchedules }),

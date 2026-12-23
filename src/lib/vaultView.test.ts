@@ -6,7 +6,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  editsFrom, fileProblem, MAX_VAULT_FILE_BYTES, needsConfirm, pastedFileName, pasteProblem, recordLine, toBase64, vaultStatsText,
+  accuracyLow, accuracyText, editsFrom, fileProblem, MAX_VAULT_FILE_BYTES, needsConfirm, pastedFileName, pasteProblem, recordLine, toBase64, vaultStatsText,
   type VaultRecord,
 } from './vaultView.ts'
 // @ts-expect-error plain JS bridge modules, no type declarations
@@ -77,4 +77,12 @@ test('base64 survives a round trip through the bridge routes: file, edit, confir
 test('the screen toggles a setting that exists and is off by default', () => {
   const def = (REGISTRY as { id: string; default: string }[]).find((s) => s.id === 'JARVIS_ADMIN_VAULT')!
   assert.equal(def.default, '0')
+})
+
+test('the Diagnostics line states the score, the set size and the target', () => {
+  const a = { documents: 24, date: 95.8, total: 100, target: 95, missed: 1 }
+  assert.equal(accuracyText(a), 'date 95.8% · total 100% on 24 made-up receipts (target 95%)')
+  assert.equal(accuracyLow(a), false)
+  assert.equal(accuracyLow({ ...a, total: 90 }), true)
+  assert.equal(accuracyText(undefined), null)
 })
