@@ -6,10 +6,12 @@
  *   vaultLocalReply(said, { vault, enabled })                            → { text } | null
  *
  * Rules: the vault is off until the owner switches it on (`JARVIS_ADMIN_VAULT`);
- * receipts are answered on this computer and never handed to a brain; nothing
- * here pays, sends or transfers.
+ * a question naming a receipt is answered on this computer and never handed to
+ * a brain (brain lookups are a separate switch, see admin-vault-tools.mjs);
+ * nothing here pays, sends or transfers.
  */
 import { describe } from './admin-vault.mjs'
+import { receiptAccuracy } from './admin-vault-accuracy.mjs'
 import { findSubscriptions, listObligations, parseStatementCsv } from './admin-obligations.mjs'
 
 /** Largest JSON body the upload route reads (a 20 MB file as base64, plus a little). */
@@ -26,6 +28,16 @@ const line = (r) => {
   return `${d.vendor ?? 'unknown vendor'}, ${d.date ?? 'no date'}, ${money(r)}${flag} — from ${d.source}`
 }
 
+// The score on the synthetic set does not change while the bridge runs.
+let score = null
+const accuracy = () => {
+  if (!score) {
+    const { misses, ...rest } = receiptAccuracy()
+    score = { ...rest, missed: misses.length }
+  }
+  return score
+}
+
 export function createVaultRoutes({ vault, enabled = () => false, now = () => Date.now() } = {}) {
   const off = { status: 200, body: { ok: false, reason: 'The document vault is switched off.' } }
   const fail = (status, reason) => ({ status, body: { ok: false, reason } })
@@ -36,7 +48,7 @@ export function createVaultRoutes({ vault, enabled = () => false, now = () => Da
     handle({ method, path, body } = {}) {
       if (!path.startsWith('/vault/')) return null
       if (method === 'GET' && path === '/vault/stats') {
-        return { status: 200, body: enabled() ? { enabled: true, ...guard(() => vault().stats()) } : { enabled: false } }
+        return { status: 200, body: { ...(enabled() ? { enabled: true, ...guard(() => vault().stats()) } : { enabled: false }), accuracy: accuracy() } }
       }
       if (method === 'GET' && path === '/vault/list') {
         if (!enabled()) return off

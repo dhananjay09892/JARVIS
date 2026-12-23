@@ -11,7 +11,8 @@ export interface VaultRecord {
   source: string
 }
 
-export interface VaultStats { enabled: boolean; records?: number; needsConfirm?: number }
+export interface VaultAccuracy { documents: number; date: number; total: number; target: number; missed: number }
+export interface VaultStats { enabled: boolean; records?: number; needsConfirm?: number; accuracy?: VaultAccuracy }
 
 /** The largest file the vault takes; the bridge refuses more. */
 export const MAX_VAULT_FILE_BYTES = 20 * 1024 * 1024
@@ -62,6 +63,14 @@ export function vaultStatsText(stats: VaultStats | null | undefined): string {
   const c = stats.needsConfirm ?? 0
   return `${n} ${n === 1 ? 'document' : 'documents'}${c > 0 ? ` · ${c} to confirm` : ''}`
 }
+
+/** The reading score for Diagnostics, or null when the bridge sends none. */
+export function accuracyText(a: VaultAccuracy | undefined): string | null {
+  if (!a) return null
+  return `date ${a.date}% · total ${a.total}% on ${a.documents} made-up receipts (target ${a.target}%)`
+}
+
+export const accuracyLow = (a: VaultAccuracy | undefined) => Boolean(a && (a.date < a.target || a.total < a.target))
 
 /** A file as base64 without the data-URL prefix. */
 export function toBase64(buffer: ArrayBuffer): string {

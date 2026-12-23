@@ -29,10 +29,13 @@ import { join } from 'node:path'
 import { redact } from './memory.mjs'
 
 /**
- * The kinds of entry. A policy decision, an approval card, a tool result, and
- * a message on a channel (plan 20: received, rejected, sent or failed).
+ * The kinds of entry. A policy decision, an approval card, a tool result,
+ * a message on a channel (plan 20: received, rejected, sent or failed), and
+ * something done in the document vault (plan 31).
  */
-export const ENTRY_TYPES = ['decision', 'approval', 'result', 'channel']
+export const ENTRY_TYPES = ['decision', 'approval', 'result', 'channel', 'vault']
+/** What happened in the vault. Ids and counts only; nothing from a document. */
+export const VAULT_ACTIONS = ['ingest', 'confirm', 'remove', 'search', 'brain-read']
 /** Who asked: the voice session, a background worker, or a chat channel (plan 20). */
 export const ACTORS = ['voice', 'worker', 'system', 'chat']
 /** What happened to a channel message. Content is never logged, only ids, lengths and the rule. */
@@ -121,6 +124,13 @@ export function normaliseEntry(input) {
     else entry.senderHash = word(input.senderHash, /^[0-9a-f]{16}$/) ?? 'unknown'
     entry.rule = word(input.rule, /^[\w-]{1,64}$/) ?? 'unknown'
     entry.length = Number.isInteger(input.length) && input.length >= 0 ? input.length : 0
+  } else if (type === 'vault') {
+    entry.action = oneOf(VAULT_ACTIONS, input.action, 'vault action')
+    const recordId = word(input.recordId, /^r_[0-9a-f]{12}$/)
+    if (recordId) entry.recordId = recordId
+    const status = word(input.status, /^[a-z-]{1,32}$/)
+    if (status) entry.status = status
+    if (Number.isInteger(input.hits) && input.hits >= 0) entry.hits = input.hits
   } else {
     entry.request = toolRequest(input.request)
     entry.result = { error: input.result?.error === true }

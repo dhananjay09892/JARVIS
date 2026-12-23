@@ -77,6 +77,10 @@ export const WATCH_TOOL_NAMES = Object.freeze(['check_watches'])
 export const MEETING_SERVER = 'jarvis_meeting'
 export const MEETING_TOOL_NAMES = Object.freeze(['read_meeting'])
 
+/** The document vault's reads (admin-vault-tools.mjs). Read-only by construction. */
+export const VAULT_TOOL_SERVER = 'jarvis_vault'
+export const VAULT_TOOL_NAMES = Object.freeze(['find_receipt', 'list_receipts'])
+
 /**
  * The Browser Operator's server (browser-operator.mjs): the owner's own
  * browser, one step at a time. Opening and reading pages is reading, like the
@@ -497,6 +501,9 @@ function toolRule(name, { allowWrites, isMemoryTool, isWorkflowTool, isTaskTool,
       if (agentId !== CONNECTOR_SETUP_ID) return fixed(false, 'setup-save-only')
       return writes('setup-save')
     }
+    // The document vault: two reads of the owner's own receipts, redacted, and
+    // only offered when the owner switched brain access on. Nothing else runs.
+    if (server === VAULT_TOOL_SERVER) return fixed(VAULT_TOOL_NAMES.includes(tool), 'own-server-list')
     // Saved memories are local data. These tools can neither act nor approve.
     if (server === 'jarvis_memory') return fixed(isMemoryTool(tool) === true, 'own-server-list')
     // Recipes can only be changed through an approval card, and their action
