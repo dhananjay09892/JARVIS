@@ -30,11 +30,11 @@ import { homedir } from 'node:os'
 import { extname, join } from 'node:path'
 import { extractDocument } from './doc-extract.mjs'
 import { parseObligation } from './admin-obligations.mjs'
-import { isReadName, isVetoed, neverRuleFor } from './policy.mjs'
+import { isReadName, isVetoed, neverRuleFor, VAULT_TOOL_NAMES, VAULT_TOOL_SERVER } from './policy.mjs'
+import { redact } from './memory.mjs'
 
-export const VAULT_SETTINGS = Object.freeze({ enabled: 'JARVIS_ADMIN_VAULT' })
-export const VAULT_TOOL_SERVER = 'jarvis_vault'
-export const VAULT_TOOL_NAMES = Object.freeze(['find_receipt', 'list_receipts'])
+export const VAULT_SETTINGS = Object.freeze({ enabled: 'JARVIS_ADMIN_VAULT', brain: 'JARVIS_ADMIN_VAULT_BRAIN' })
+export { VAULT_TOOL_NAMES, VAULT_TOOL_SERVER }
 
 const TEXT_EXTENSIONS = new Set(['.txt', '.md', '.eml', '.log'])
 const DOCUMENT_EXTENSIONS = new Set(['.pdf', '.docx'])
@@ -43,6 +43,7 @@ const MAX_BYTES = 20 * 1024 * 1024
 const MAX_TEXT_CHARS = 200_000
 const KEY_NAME = 'key'
 const DEFAULT_K = 5
+const BRAIN_LIST_MAX = 50
 
 export function defaultVaultDir(env = process.env) {
   if (env.JARVIS_ADMIN_VAULT_DIR) return env.JARVIS_ADMIN_VAULT_DIR
@@ -69,7 +70,7 @@ function unseal(key, file) {
 // --- reading a receipt -----------------------------------------------------
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
-const AMOUNT = /(?:(₹|rs\.?|inr|\$|usd|€|eur|£|gbp)\s*)?(\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?:\s*(inr|usd|eur|gbp))?/gi
+const AMOUNT = /(?:(₹|rs\.?|inr|\$|usd|€|eur|£|gbp)\s*)?(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:[.,]\d{1,2}(?!\d))?)(?:\s*(inr|usd|eur|gbp))?/gi
 const CURRENCY = { '₹': 'INR', rs: 'INR', 'rs.': 'INR', inr: 'INR', $: 'USD', usd: 'USD', '€': 'EUR', eur: 'EUR', '£': 'GBP', gbp: 'GBP' }
 const TOTAL_STRONG = /\b(grand\s+total|total\s+due|amount\s+due|amount\s+paid|balance\s+due|total\s+paid|net\s+payable)\b/i
 const TOTAL_WEAK = /\btotal\b/i
@@ -86,7 +87,9 @@ const CATEGORIES = [
   ['home', /\b(furniture|hardware|plumb|repair|paint|appliance)\w*/i],
 ]
 
-const toAmount = (s) => Number(String(s).replace(/,/g, ''))
+// A thousands group has three digits, so a last comma group of two is a decimal comma (23,50 €).
+const DOCUMENT_DATE = /\b(?:invoice|bill|receipt|order|transaction)\s+date\b|^date\b/i
+const toAmount = (s) => Number(/^\d+,\d{2}$/.test(s) ? s.replace(',', '.') : String(s).replace(/,/g, ''))
 
 function readAmount(line) {
   const found = []
@@ -95,7 +98,7 @@ function readAmount(line) {
     const value = toAmount(raw)
     if (!Number.isFinite(value) || value <= 0) continue
     const cur = CURRENCY[String(m[1] || m[3] || '').toLowerCase()] ?? null
-    found.push({ value, currency: cur, text: m[0].trim(), decimals: raw.includes('.') })
+    found.push({ value, currency: cur, text: m[0].trim(), decimals: /[.,]\d{1,2}$/.test(raw) })
   }
   // On a "total" line the last figure is the total; a plain date or count is not.
   return found.filter((f) => f.currency || f.decimals || f.value >= 10).pop() ?? null
@@ -113,7 +116,10 @@ function readDate(line) {
     if (b > 12) return ok(+m[3], a, b, m[0], false)
     return ok(+m[3], b, a, m[0], a !== b)
   }
-  m = line.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]{3,9})\.?,?\s+(20\d{2})\b/)
+  // A two-digit year, day first, only where the line says it is a date.
+  m = /\bdate\b/i.test(line) && line.match(/(?<![\d/.-])(\d{2})[/.-](\d{2})[/.-](\d{2})(?![\d/.-])/)
+  if (m && +m[2] <= 12) return ok(2000 + +m[3], +m[2], +m[1], m[0], +m[1] <= 12 && m[1] !== m[2])
+  m = line.match(/\b(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3,9})\.?,?[\s-]+(20\d{2})\b/)
   if (m && MONTHS.includes(m[2].slice(0, 3).toLowerCase())) return ok(+m[3], MONTHS.indexOf(m[2].slice(0, 3).toLowerCase()) + 1, +m[1], m[0], false)
   m = line.match(/\b([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d{2})\b/)
   if (m && MONTHS.includes(m[1].slice(0, 3).toLowerCase())) return ok(+m[3], MONTHS.indexOf(m[1].slice(0, 3).toLowerCase()) + 1, +m[2], m[0], false)
@@ -147,7 +153,10 @@ export function parseReceipt(raw) {
     if (i >= 0) out.vendor = { value: lines[i].slice(0, 80), line: at(i), text: lines[i].slice(0, 120) }
   }
 
-  for (let i = 0; i < lines.length && !out.date; i++) {
+  // A line that labels the document's own date wins over the first date on the page.
+  const labelled = lines.map((l, i) => i).filter((i) => DOCUMENT_DATE.test(lines[i]))
+  for (const i of [...labelled, ...lines.keys()]) {
+    if (out.date) break
     const d = readDate(lines[i])
     if (d) out.date = { value: d.value, line: at(i), text: d.text, ...(d.ambiguous ? { ambiguous: true } : {}) }
   }
@@ -348,11 +357,18 @@ export function createAdminVault({ dir = defaultVaultDir(), keyStore, enabled = 
       return fn(args)
     },
   }
+  // What a brain reads is the redacted view, and each read is written down.
   tools.register('find_receipt', ({ question } = {}) => {
     const r = vault.search(question)
-    return r.found ? { found: true, hits: r.hits.map(describe) } : { found: false, hits: [] }
+    const hits = r.hits.map(forBrain)
+    audit({ kind: 'vault-brain-read', hits: hits.length })
+    return { found: r.found, hits }
   })
-  tools.register('list_receipts', () => ({ records: vault.list().map(describe) }))
+  tools.register('list_receipts', () => {
+    const records = vault.list().slice(-BRAIN_LIST_MAX).map(forBrain)
+    audit({ kind: 'vault-brain-read', hits: records.length })
+    return { records }
+  })
 
   return Object.freeze({ ...vault, tools })
 }
@@ -364,4 +380,22 @@ export function describe(r) {
     total: r.total?.value ?? null, currency: r.currency ?? null, category: r.category?.value ?? null,
     source: `${r.source.name}${r.total ? `, line ${r.total.line}` : ''}`,
   }
+}
+
+// Long digit runs (card, account, order and tax numbers) and email addresses.
+const LONG_NUMBER = /\d(?:[ -]?\d){7,}|\d{6,}/g
+const ADDRESS = /[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+/g
+const DATE_LIKE = /^(?:20\d{2}-\d{2}-\d{2}|\d{2}-\d{2}-20\d{2})$/
+const mask = (v) => (v == null ? null : redact(String(v)).text
+  .replace(ADDRESS, '[email]')
+  .replace(LONG_NUMBER, (m) => (DATE_LIKE.test(m) ? m : '[number]')))
+
+/**
+ * The only shape of a record a brain may receive (plan 08 data minimisation):
+ * the read fields and where they came from, with secrets, long numbers and
+ * addresses masked. Never the document text or the file itself.
+ */
+export function forBrain(r) {
+  const d = describe(r)
+  return { ...d, vendor: mask(d.vendor), category: mask(d.category), source: mask(d.source) }
 }

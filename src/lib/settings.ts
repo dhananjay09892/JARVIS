@@ -91,6 +91,7 @@ export type PublicSettings = {
   JARVIS_KNOWLEDGE_FOLDERS: string
   /** '1' | '0' — the work desk: research, writing in your style, study cards (Q140). '' means the default (off). */
   JARVIS_ADMIN_VAULT: string
+  JARVIS_ADMIN_VAULT_BRAIN: string
   JARVIS_WORK: string
   /** '1' | '0' — meeting capture and minutes (plan 33, Q97). '' means the default (off). */
   JARVIS_MEETINGS: string

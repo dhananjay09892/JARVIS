@@ -8,8 +8,9 @@ import {
 /**
  * Settings → Documents (plan 31). Switch the document vault on, file a receipt
  * (a file or pasted text), check what was read against the line it came from,
- * confirm or correct it, remove it. Receipts stay on this computer, encrypted,
- * and are answered here, not by a brain. Nothing on this screen pays or sends.
+ * confirm or correct it, remove it. Documents stay on this computer, encrypted.
+ * A brain reads their main fields only if the owner allows it here. Nothing on
+ * this screen pays or sends.
  * Everything shown is plain text.
  */
 
@@ -71,7 +72,7 @@ export function Documents({ settings, busy, patchSetting }: {
     <section aria-label="Documents">
       <h4>Documents</h4>
       <p className="mem-note">
-        File receipts and warranties in an encrypted vault on this computer, then ask JARVIS to find them. Each detail shows the line it was read from, and you confirm it. They are answered here and never sent to a brain. It cannot pay or send anything. Switched off, nothing is read or filed.
+        File receipts and warranties in an encrypted vault on this computer, then ask JARVIS to find them. Each detail shows the line it was read from, and you confirm it. Questions that name a receipt, bill or warranty are answered here. A brain sees nothing from the vault unless you allow it below. It cannot pay or send anything. Switched off, nothing is read or filed.
       </p>
       <label>
         <input
@@ -84,6 +85,15 @@ export function Documents({ settings, busy, patchSetting }: {
       </label>
       {on && (
         <>
+          <label>
+            <input
+              type="checkbox"
+              checked={settings?.JARVIS_ADMIN_VAULT_BRAIN === '1'}
+              disabled={disabled}
+              onChange={(e) => void patchSetting({ JARVIS_ADMIN_VAULT_BRAIN: e.target.checked ? '1' : '0' }).then(load)}
+            />{' '}
+            Let the brain look up receipts (shop, date, total and category; never the document). From your next conversation.
+          </label>
           <ul className="conn-list">
             {records.length === 0 && <li>No documents yet.</li>}
             {records.map((r) => (

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getMeetingStatus, meetingStatsText, type MeetingStatus } from '../lib/meetings'
 import { getKnowledgeStats, heldOutText, knowledgeStatsText, type KnowledgeStats } from '../lib/knowledge'
 import { listSkills, skillStatsText, type SkillsList } from '../lib/skills'
+import { accuracyLow, accuracyText, getVaultStats, vaultStatsText, type VaultStats } from '../lib/vault'
 import { useStore } from '../store'
 import { fetchTraceStats, traceDiag, type TraceStats } from '../lib/trace'
 import { listConnectors, type ConnectorHealth } from '../lib/connectors'
@@ -191,6 +192,22 @@ export function Diagnostics() {
     let alive = true
     const load = () => {
       getKnowledgeStats().then((k) => alive && setKbInfo(k)).catch(() => alive && setKbInfo(null))
+    }
+    load()
+    const id = setInterval(load, 10_000)
+    return () => {
+      alive = false
+      clearInterval(id)
+    }
+  }, [open])
+
+  // Plan 31 (Q150): document counts and how well dates and totals are read.
+  const [vaultInfo, setVaultInfo] = useState<VaultStats | null | undefined>(undefined)
+  useEffect(() => {
+    if (!open) return
+    let alive = true
+    const load = () => {
+      getVaultStats().then((s) => alive && setVaultInfo(s)).catch(() => alive && setVaultInfo(null))
     }
     load()
     const id = setInterval(load, 10_000)
@@ -412,6 +429,12 @@ export function Diagnostics() {
 
       <div className="diag-sec">MEETINGS</div>
       <Row k="minutes" v={meetInfo === undefined ? '…' : meetInfo === null ? 'bridge unreachable' : meetingStatsText(meetInfo)} />
+
+      <div className="diag-sec">DOCUMENTS</div>
+      <Row k="vault" v={vaultInfo === undefined ? '…' : vaultInfo === null ? 'bridge unreachable' : vaultStatsText(vaultInfo)} />
+      {vaultInfo && accuracyText(vaultInfo.accuracy) && (
+        <Row k="reading accuracy" v={accuracyText(vaultInfo.accuracy) ?? ''} bad={accuracyLow(vaultInfo.accuracy)} />
+      )}
 
       <div className="diag-sec">SKILLS</div>
       <Row
