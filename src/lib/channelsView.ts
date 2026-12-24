@@ -26,7 +26,7 @@ export type ChannelNumber = {
 }
 
 export type ChannelCardSpec = {
-  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles' | 'feishu' | 'gmail' | 'google_chat' | 'line' | 'matrix'
+  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles' | 'feishu' | 'gmail' | 'google_chat' | 'line' | 'matrix' | 'messenger'
   title: string
   /** Per-channel on/off switch. */
   switchSetting: string
@@ -359,6 +359,33 @@ export const CHANNEL_CARDS: readonly ChannelCardSpec[] = [
     testName: (u) => (u ? `Matrix account ${u}` : 'your Matrix bot account'),
     pairInstruction: (code) => `Send /pair ${code} to the JARVIS bot in a direct message on Matrix, from your own account, within 10 minutes.`,
     accountNoun: 'Matrix account',
+  },
+  {
+    id: 'messenger',
+    title: 'Messenger',
+    switchSetting: 'JARVIS_MESSENGER',
+    switchLabel: 'Use my Facebook Page on Messenger',
+    secrets: [
+      { setting: 'MESSENGER_APP_SECRET', label: 'App secret', placeholder: 'The app secret from your Meta app (App settings, Basic)' },
+      { setting: 'MESSENGER_PAGE_ACCESS_TOKEN', label: 'Page access token', placeholder: 'The access token for your Facebook Page' },
+      { setting: 'MESSENGER_VERIFY_TOKEN', label: 'Verify token', placeholder: 'A word you make up and also type in the Meta webhook settings' },
+    ],
+    intro:
+      'Message JARVIS from Messenger through your own Meta app and Facebook Page. Only people you pair are answered. Point the app\'s webhook at a public web address ending in /inbound/messenger (a relay or tunnel you set up). Meta keeps these messages, JARVIS can only reply within 24 hours of your last message, and live use needs Meta\'s app review.',
+    noPrivateNote: 'Over Messenger JARVIS never sends answers from your mail, calendar or files, and never asks for approvals. Look in the app for those.',
+    numbers: [
+      {
+        setting: 'JARVIS_MESSENGER_DAILY_CAP',
+        label: 'Messages JARVIS may send per day',
+        fallback: '100',
+        pattern: /^[1-9]\d{0,4}$/,
+        hint: 'A whole number from 1 to 99999.',
+        per: 'day',
+      },
+    ],
+    testName: (u) => (u ? `the Page ${u}` : 'your Facebook Page'),
+    pairInstruction: (code) => `Send /pair ${code} to your Page on Messenger, from your own account, within 10 minutes.`,
+    accountNoun: 'Messenger account',
   },
 ]
 
