@@ -220,6 +220,14 @@ export type PublicSettings = {
   MATRIX_ACCESS_TOKEN_set: boolean
   /** The most Matrix messages JARVIS sends in a day. '' means the default (100). */
   JARVIS_MATRIX_DAILY_CAP: string
+  /** '1' | '0' — Facebook Messenger, through your own Meta app and Page. '' means the default (off). */
+  JARVIS_MESSENGER: string
+  /** Whether the app secret, Page token and verify token are saved. The values never reach the page. */
+  MESSENGER_APP_SECRET_set: boolean
+  MESSENGER_PAGE_ACCESS_TOKEN_set: boolean
+  MESSENGER_VERIFY_TOKEN_set: boolean
+  /** The most Messenger messages JARVIS sends in a day. '' means the default (100). */
+  JARVIS_MESSENGER_DAILY_CAP: string
   /** 'N/min,M/day' per paired person. '' means the default (20/min,300/day). */
   JARVIS_CHANNEL_LIMITS: string
   setupDone: string
