@@ -6,7 +6,8 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  accuracyLow, accuracyText, editsFrom, fileProblem, MAX_VAULT_FILE_BYTES, needsConfirm, pastedFileName, pasteProblem, recordLine, toBase64, vaultStatsText,
+  accuracyLow, accuracyText, dueAccuracyLow, dueAccuracyText, duplicateLine, editsFrom, obligationLine, statementProblem, subscriptionLine, subscriptionsSummary,
+  type Obligation, type Subscriptions, fileProblem, MAX_VAULT_FILE_BYTES, needsConfirm, pastedFileName, pasteProblem, recordLine, toBase64, vaultStatsText,
   type VaultRecord,
 } from './vaultView.ts'
 // @ts-expect-error plain JS bridge modules, no type declarations
@@ -85,4 +86,36 @@ test('the Diagnostics line states the score, the set size and the target', () =>
   assert.equal(accuracyLow(a), false)
   assert.equal(accuracyLow({ ...a, total: 90 }), true)
   assert.equal(accuracyText(undefined), null)
+})
+
+const DUE: Obligation = { id: 'r1', kind: 'insurance', title: 'Shield (insurance)', due: '2027-01-02', daysLeft: 14, amount: { value: 12450, currency: 'INR' }, autopay: true, confirmed: false, ambiguous: true, source: 'policy.txt, line 4', words: 'Renewal date: 02/01/2027' }
+
+test('a coming-up line shows date, amount, source words and what is not confirmed', () => {
+  assert.equal(obligationLine(DUE), 'Shield (insurance) · due 2027-01-02 (in 14 days) · INR 12450 · renews by itself · date not confirmed, day and month could be swapped — policy.txt, line 4: “Renewal date: 02/01/2027”')
+  assert.match(obligationLine({ ...DUE, daysLeft: -1, confirmed: true, ambiguous: false, autopay: null, amount: null }), /^Shield \(insurance\) · due 2027-01-02 \(1 day overdue\) — policy/)
+  assert.match(obligationLine({ ...DUE, daysLeft: 0 }), /\(today\)/)
+})
+
+test('a statement must be a CSV of a sensible size', () => {
+  assert.equal(statementProblem('bank.csv', 100), null)
+  assert.match(statementProblem('bank.pdf', 100) ?? '', /CSV/)
+  assert.match(statementProblem('bank.csv', 5_000_001) ?? '', /shorter period/)
+})
+
+test('subscriptions read through the real route: total, price rise and duplicate in plain words', () => {
+  const routes = createVaultRoutes({ vault: () => null, enabled: () => true })
+  const csv = 'Date,Description,Amount\n2026-10-01,Streamflix,499\n2026-11-01,Streamflix,499\n2026-12-01,Streamflix,649\n2026-12-02,Streamflix,649\n'
+  const out = routes.handle({ method: 'POST', path: '/vault/subscriptions', body: { csv } }).body as Subscriptions
+  assert.equal(subscriptionsSummary(out), '1 recurring charge · about 649 a month')
+  assert.equal(subscriptionLine(out.subscriptions[0]), 'streamflix · 649 monthly · last 2026-12-01 · price rose from 499 to 649 · lines 2, 3, 4')
+  assert.equal(duplicateLine(out.duplicates[0]), 'Possible duplicate: streamflix 649 on 2026-12-01 and 2026-12-02 (lines 4, 5)')
+  assert.equal(subscriptionsSummary({ ...out, subscriptions: [], skipped: 2 }), 'No recurring charges found. 2 rows could not be read.')
+})
+
+test('the Diagnostics line for due dates states the score, the set size and the target', () => {
+  const a = { documents: 24, date: 100, amount: 95.8, target: 95, missed: 1 }
+  assert.equal(dueAccuracyText(a), 'date 100% · amount 95.8% on 24 made-up documents (target 95%)')
+  assert.equal(dueAccuracyLow(a), false)
+  assert.equal(dueAccuracyLow({ ...a, date: 90 }), true)
+  assert.equal(dueAccuracyText(undefined), null)
 })
