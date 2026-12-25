@@ -220,6 +220,13 @@ export type PublicSettings = {
   MATRIX_ACCESS_TOKEN_set: boolean
   /** The most Matrix messages JARVIS sends in a day. '' means the default (100). */
   JARVIS_MATRIX_DAILY_CAP: string
+  /** '1' | '0' — Mattermost, with a bot account on your own server. '' means the default (off). */
+  JARVIS_MATTERMOST: string
+  /** Whether the Mattermost server address and the bot token are saved. Neither reaches the page. */
+  MATTERMOST_URL_set: boolean
+  MATTERMOST_TOKEN_set: boolean
+  /** The most Mattermost messages JARVIS sends in a day. '' means the default (100). */
+  JARVIS_MATTERMOST_DAILY_CAP: string
   /** 'N/min,M/day' per paired person. '' means the default (20/min,300/day). */
   JARVIS_CHANNEL_LIMITS: string
   setupDone: string
