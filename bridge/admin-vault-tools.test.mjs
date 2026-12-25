@@ -63,7 +63,10 @@ test('vault actions reach the audit chain with ids and counts, and no words from
   ])
   assert.equal(entries[0].recordId, id)
   assert.equal(audit.verify().ok, true)
-  assert.doesNotMatch(JSON.stringify(entries), /Secret Shop|laptop|900|a\.txt/)
+  // Hashes, timestamps and record ids are random digits that can spell "900" by chance.
+  assert.ok(entries.every((e) => e.recordId === undefined || e.recordId === id))
+  const rest = entries.map(({ ts, prevHash, hash, recordId, ...fields }) => fields)
+  assert.doesNotMatch(JSON.stringify(rest), /Secret Shop|laptop|900|a\.txt/)
 })
 
 test('policy allows exactly the two reads, and a frozen JARVIS allows neither', () => {
