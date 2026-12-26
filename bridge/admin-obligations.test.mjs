@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createAdminVault } from './admin-vault.mjs'
-import { createVaultRoutes } from './admin-vault-routes.mjs'
+import { createVaultRoutes, vaultLocalReply } from './admin-vault-routes.mjs'
 import {
   createObligationWatcher, findSubscriptions, listObligations, merchantKey, obligationAlerts, parseObligation, parseStatementCsv,
 } from './admin-obligations.mjs'
@@ -165,4 +165,73 @@ test('through the vault: a policy document is filed, listed as an obligation, an
   flag = false
   assert.equal(routes.handle({ method: 'GET', path: '/vault/obligations' }).body.ok, false)
   assert.equal(routes.handle({ method: 'POST', path: '/vault/subscriptions', body: { csv: CSV } }).body.ok, false)
+})
+
+test('"last date to pay" and "pay before" are due dates', () => {
+  assert.equal(parseObligation('Fee notice\nFee payable: ₹31,500\nLast date to pay: 15/01/2027').due.value, '2027-01-15')
+  assert.equal(parseObligation('Property tax demand\nTax: ₹6,200\nPay before 31/03/2027').due.value, '2027-03-31')
+})
+
+test('the amount is the one payable, not a credit limit or a minimum', () => {
+  const o = parseObligation('Card statement\nCredit limit: ₹2,00,000\nDue date: 25/01/2027\nMinimum amount due: ₹210.00\nAmount due: ₹4,210.00')
+  assert.equal(o.amount.value, 4210)
+})
+
+const vaultWith = (...docs) => {
+  const vault = createAdminVault({ dir: mkdtempSync(join(tmpdir(), 'due-')), keyStore: memKeys(), enabled: () => true, now: () => NOW })
+  for (const [name, text] of docs) vault.ingest({ name, text })
+  return vault
+}
+const ask = (vault, said, enabled = true) => vaultLocalReply(said, { vault: () => vault, enabled: () => enabled, now: () => NOW })
+
+test('"what is due this week" is answered from the vault with date, source and the unconfirmed flag', () => {
+  const v = vaultWith(
+    ['bill.txt', 'State Power\nAmount due: ₹2,314.00\nDue date: 22/12/2026'],
+    ['old.txt', 'Coolhouse\nWarranty ends 2026-12-01'],
+    ['far.txt', 'Shield Insurance\nRenewal date: 15/01/2027'],
+  )
+  const { text } = ask(v, 'What is due this week?')
+  assert.match(text, /1 thing due this week/)
+  assert.match(text, /State Power \(bill\), 22 December 2026, INR 2314, not confirmed yet, from bill\.txt, line 3/)
+  assert.match(text, /overdue.*Coolhouse/i)
+  assert.doesNotMatch(text, /Shield/)
+  assert.match(ask(v, 'Jarvis, what renewals are coming up next month?').text, /Shield/)
+  assert.match(ask(v, "what's expiring this month").text, /1 thing due this month/)
+})
+
+test('a spoken question about something else, or with the vault off or holding no dates, goes to the brain', () => {
+  const v = vaultWith(['bill.txt', 'Due date: 22/12/2026'])
+  for (const said of [
+    'what tasks are due this week',
+    'draft an email about what is due this week',
+    'what is due today',
+    'pay what is due this week',
+    'what is on my calendar this week',
+  ]) assert.equal(ask(v, said), null, said)
+  assert.equal(ask(v, 'what is due this week', false), null)
+  assert.equal(ask(vaultWith(['r.txt', 'Shop\nTotal 12.00']), 'what is due this week'), null)
+})
+
+test('when dates are filed but none fall in the window, it says so', () => {
+  const v = vaultWith(['far.txt', 'Renewal date: 15/06/2027'])
+  assert.equal(ask(v, 'is anything due this week').text, 'Nothing in your filed documents is due this week.')
+})
+
+test('the obligations route carries the words a date was read from; an oversize statement is refused', () => {
+  const v = vaultWith(['bill.txt', 'State Power\nDue date: 22/12/2026'])
+  const routes = createVaultRoutes({ vault: () => v, enabled: () => true, now: () => NOW })
+  assert.equal(routes.handle({ method: 'GET', path: '/vault/obligations' }).body.upcoming[0].words, 'Due date: 22/12/2026')
+  const big = routes.handle({ method: 'POST', path: '/vault/subscriptions', body: { csv: 'a'.repeat(5_000_001) } })
+  assert.equal(big.status, 400)
+  const stats = routes.handle({ method: 'GET', path: '/vault/stats' }).body
+  assert.ok(stats.obligationAccuracy.date >= 95 && stats.obligationAccuracy.missed >= 0)
+  assert.equal(stats.obligationAccuracy.misses, undefined)
+})
+
+test('a date the owner typed is labelled as theirs, with no quoted words', () => {
+  const v = vaultWith(['bill.txt', 'Due date: 22/12/2026'])
+  v.confirm(v.list()[0].id, { due: '2026-12-28' })
+  const [item] = listObligations(v.list(), { now: NOW }).upcoming
+  assert.equal(item.source, 'bill.txt, set by you')
+  assert.equal(item.words, null)
 })

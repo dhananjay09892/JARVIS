@@ -1,5 +1,5 @@
 import { BRIDGE_HTTP_URL } from '../config'
-import type { VaultRecord, VaultStats } from './vaultView'
+import type { Obligation, Subscriptions, VaultRecord, VaultStats } from './vaultView'
 
 export * from './vaultView'
 
@@ -34,3 +34,6 @@ export const fileText = (name: string, text: string) => call<{ record: VaultReco
 export const fileBase64 = (name: string, base64: string) => call<{ record: VaultRecord & { duplicate?: boolean } }>('POST', 'ingest', { name, base64 })
 export const confirmRecord = (id: string, edits: Record<string, string>) => call<{ record: VaultRecord }>('POST', 'confirm', { id, edits })
 export const removeRecord = (id: string) => call<{ removed: boolean }>('POST', 'remove', { id })
+export const listObligations = () => call<{ overdue: Obligation[]; upcoming: Obligation[] }>('GET', 'obligations')
+/** The statement is read in memory by the bridge; nothing is stored. */
+export const readStatement = (csv: string) => call<Subscriptions>('POST', 'subscriptions', { csv })
