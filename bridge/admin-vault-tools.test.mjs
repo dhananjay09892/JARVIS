@@ -64,7 +64,7 @@ test('vault actions reach the audit chain with ids and counts, and no words from
   assert.equal(entries[0].recordId, id)
   assert.equal(audit.verify().ok, true)
   // Generated values (time, random id, chain hash) can contain "900" by chance, so leave them out.
-  const written = entries.map(({ ts, recordId, prevHash, ...rest }) => rest)
+  const written = entries.map(({ ts: _ts, recordId: _id, prevHash: _hash, ...rest }) => rest)
   assert.doesNotMatch(JSON.stringify(written), /Secret Shop|laptop|900|a\.txt/)
 })
 
