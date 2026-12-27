@@ -20,7 +20,11 @@
  * Nothing is written to disk and nothing leaves the machine except the single
  * still that a tool call returns. The rolling buffer exists only while the
  * camera is open and is dropped the moment it closes.
+ *
+ * Every camera picture in the page comes through holdCamera(), so the switch in
+ * Settings (./seeing.ts) is enforced there.
  */
+import { CAMERA_OFF, offError, readSeeing } from './seeing.ts'
 
 /** Frames per second kept in the rolling buffer. Enough to catch a gesture,
  *  cheap enough to run alongside hand tracking. */
@@ -38,6 +42,10 @@ let stream: MediaStream | null = null
 let video: HTMLVideoElement | null = null
 /** How many things currently need the camera. It closes at zero, not before. */
 let holders = 0
+let opening: Promise<HTMLVideoElement> | null = null
+/** Counts switch-offs, so a camera that was still starting is not kept. */
+let shuts = 0
+const listeners = new Set<(live: boolean) => void>()
 
 export const diag = {
   open: false,
@@ -63,22 +71,14 @@ if (typeof window !== 'undefined') {
 export async function holdCamera(): Promise<HTMLVideoElement> {
   holders++
   diag.holders = holders
-  if (video && stream) return video
-
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { width: 1280, height: 720, facingMode: 'user' },
+    if (!(await readSeeing()).camera) throw offError(CAMERA_OFF)
+    if (video && stream) return video
+    // Callers that arrive while the camera is opening share that one stream.
+    opening ??= openStream().finally(() => {
+      opening = null
     })
-    const el = document.createElement('video')
-    el.autoplay = true
-    el.playsInline = true
-    el.muted = true
-    el.srcObject = stream
-    await el.play()
-    video = el
-    diag.open = true
-    diag.lastError = ''
-    return el
+    return await opening
   } catch (err) {
     // The hold is given back on failure, or the count drifts up for ever and
     // the camera can never be closed.
@@ -89,11 +89,34 @@ export async function holdCamera(): Promise<HTMLVideoElement> {
   }
 }
 
-/** Give back a hold. The camera light goes out when the last one does. */
-export function releaseCamera(): void {
-  holders = Math.max(0, holders - 1)
-  diag.holders = holders
-  if (holders > 0) return
+async function openStream(): Promise<HTMLVideoElement> {
+  const mine = shuts
+  const media = await navigator.mediaDevices.getUserMedia({
+    video: { width: 1280, height: 720, facingMode: 'user' },
+  })
+  const el = document.createElement('video')
+  try {
+    el.autoplay = true
+    el.playsInline = true
+    el.muted = true
+    el.srcObject = media
+    await el.play()
+    // Switched off while the camera was starting: drop it at once.
+    if (mine !== shuts) throw offError(CAMERA_OFF)
+  } catch (err) {
+    media.getTracks().forEach((t) => t.stop())
+    throw err
+  }
+  stream = media
+  video = el
+  diag.open = true
+  diag.lastError = ''
+  announce()
+  return el
+}
+
+/** Stop the picture now. Holds stay counted until their owners release them. */
+function closeStream(): void {
   stopBuffer()
   if (video) {
     video.pause()
@@ -106,6 +129,33 @@ export function releaseCamera(): void {
   stream?.getTracks().forEach((t) => t.stop())
   stream = null
   diag.open = false
+  announce()
+}
+
+/** The switch was turned off: stop the camera whoever is using it. */
+export function shutCamera(): void {
+  shuts++
+  closeStream()
+}
+
+function announce(): void {
+  for (const fn of listeners) fn(diag.open)
+}
+
+/** Told whenever the camera starts or stops; drives the on-screen indicator. */
+export function onCameraChange(fn: (live: boolean) => void): () => void {
+  listeners.add(fn)
+  return () => {
+    listeners.delete(fn)
+  }
+}
+
+/** Give back a hold. The camera light goes out when the last one does. */
+export function releaseCamera(): void {
+  holders = Math.max(0, holders - 1)
+  diag.holders = holders
+  if (holders > 0) return
+  closeStream()
 }
 
 export const cameraLive = () => Boolean(video && stream)
@@ -254,13 +304,16 @@ export async function watchAhead(
   const started = performance.now()
   const gap = (seconds * 1000) / Math.max(1, frames - 1)
 
+  const mine = shuts
   for (let i = 0; i < frames; i++) {
+    if (mine !== shuts) throw offError(CAMERA_OFF)
     const cell = document.createElement('canvas')
     if (drawTo(cell, CELL_W, CELL_H)) {
       shots.push({ at: performance.now(), bitmap: cell })
     }
     if (i < frames - 1) await new Promise((r) => setTimeout(r, gap))
   }
+  if (mine !== shuts) throw offError(CAMERA_OFF)
   if (!shots.length) throw new Error('no frames were captured')
   return contactSheet(shots, started)
 }

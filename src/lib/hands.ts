@@ -840,8 +840,12 @@ export async function enableHands(): Promise<void> {
      * whichever started last blinded the other, and the symptom appeared in the
      * feature that had done nothing wrong.
      */
-    video = await holdCamera()
+    const source = await holdCamera()
+    // Turned off while the camera was starting: give the hold straight back.
+    if (mine !== generation) return releaseCamera()
+    video = source
     await ensureModel()
+    if (mine !== generation) return
 
     running = true
     diag.enabled = true

@@ -13,6 +13,9 @@ import * as music from './lib/music'
 import * as hands from './lib/hands'
 import { listenForClap } from './lib/clap'
 import * as camera from './lib/camera'
+import { captureScreenStill } from './lib/screen'
+import { SCREEN_OFF, readSeeing, seeingFrom, setSeeingReader } from './lib/seeing'
+import { askToShare } from './lib/screenAsk'
 import * as kokoro from './lib/kokoro'
 import { TTS_ENGINE } from './config'
 import { forTool, attention } from './lib/fillers'
@@ -113,6 +116,9 @@ const reflexLocale = () => {
   const l = typeof navigator !== 'undefined' ? navigator.language : ''
   return /^en\b/i.test(l) ? l : 'en-GB'
 }
+
+// Every camera picture and screen picture follows the switch in Settings.
+setSeeingReader(async () => seeingFrom(await getSettings()))
 
 export default function App() {
   const store = useStore
@@ -724,6 +730,22 @@ export default function App() {
      * distrust an assistant — so the interface says it before they have to ask.
      */
     watchCapture(async (req) => {
+      if (req.mode === 'screen') {
+        if (!(await readSeeing()).screen) return { error: SCREEN_OFF }
+        return askToShare(req.reason || 'look at your screen', {
+          current: () => store.getState().screenAsk,
+          show: (ask) => store.getState().setScreenAsk(ask),
+          capture: async () => {
+            store.getState().setLooking('looking at your screen')
+            try {
+              return await captureScreenStill()
+            } finally {
+              store.getState().setLooking(null)
+            }
+          },
+        })
+      }
+
       const note =
         req.mode === 'watch'
           ? req.when === 'past'
@@ -759,6 +781,7 @@ export default function App() {
         }
         return await camera.watchAhead(req.seconds, 9)
       } catch (err) {
+        if ((err as Error)?.name === 'SeeingOffError') return { error: (err as Error).message }
         return {
           error:
             (err as DOMException)?.name === 'NotAllowedError'
@@ -966,6 +989,29 @@ export default function App() {
   // -- level pump + keys ----------------------------------------------------
 
   useEffect(() => {
+    // The indicator follows the stream itself, whoever opened it.
+    const unwatch = camera.onCameraChange((live) => {
+      store.getState().setCameraOn(live)
+      // Hand tracking cannot outlive the picture it reads.
+      if (!live && store.getState().gestures) {
+        hands.disableHands()
+        store.getState().setGestures(false)
+      }
+    })
+    // The switch can change while the camera is open (another tab, say).
+    const poll = setInterval(() => {
+      if (!camera.cameraLive()) return
+      void readSeeing().then((seeing) => {
+        if (!seeing.camera) camera.shutCamera()
+      })
+    }, 2000)
+    return () => {
+      clearInterval(poll)
+      unwatch()
+    }
+  }, [])
+
+  useEffect(() => {
     let raf = 0
 
     const pump = () => {
@@ -1025,7 +1071,9 @@ export default function App() {
               store
                 .getState()
                 .setError(
-                  err?.name === 'NotAllowedError'
+                  err?.name === 'SeeingOffError'
+                    ? err.message
+                    : err?.name === 'NotAllowedError'
                     ? 'Camera access denied — gesture control is unavailable.'
                     : `Gesture control failed to start: ${err?.message ?? err}`,
                 )

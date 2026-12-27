@@ -599,7 +599,7 @@ test("none of JARVIS's own tools trips the never-list", () => {
       'chrome_key', 'chrome_navigate', 'chrome_network', 'chrome_new_tab', 'chrome_page_text',
       'chrome_read_page', 'chrome_screenshot', 'chrome_scroll', 'chrome_status', 'chrome_tabs', 'chrome_type'],
     jarvis_apps: ['launch_app'],
-    jarvis_eyes: ['look'],
+    jarvis_eyes: ['look', 'watch', 'look_at_screen'],
     jarvis_workspace: ['list_files', 'read_file', 'write_file', 'delete_file'],
     jarvis_development: ['run_command', 'push_branch'],
     jarvis_memory: ['remember', 'forget', 'list_memories', 'search_memory', 'update_memory'],

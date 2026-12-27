@@ -2146,3 +2146,20 @@ kbd {
   font-size: 0.85em;
   opacity: 0.7;
 }
+
+/* The request for one picture of the screen (plan 11). */
+.screen-ask {
+  position: fixed;
+  top: 44px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 97;
+  max-width: min(420px, 92vw);
+  padding: 12px 16px;
+  font-size: 12px;
+  color: white;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: rgba(2, 8, 12, 0.94);
+  pointer-events: auto;
+}
+.screen-ask button { margin-right: 8px; }

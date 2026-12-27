@@ -166,8 +166,8 @@ export function watchPanels(fn: (panel: Panel) => void) {
  * and its result is returned against the request's id.
  */
 export type CaptureRequest = {
-  /** 'look' for a single frame, 'watch' for a grid over time. */
-  mode: 'look' | 'watch'
+  /** 'look' for a single frame, 'watch' for a grid over time, 'screen' for one picture of the screen. */
+  mode: 'look' | 'watch' | 'screen'
   reason: string
   seconds: number
   /** 'now' records forward; 'past' reads the rolling buffer. */
@@ -455,7 +455,7 @@ function dispatch(ws: WebSocket) {
         // waiting for this, and a rejection that never arrives is a turn that
         // hangs until the idle timer notices.
         onCapture({
-          mode: msg.mode === 'watch' ? 'watch' : 'look',
+          mode: msg.mode === 'watch' || msg.mode === 'screen' ? msg.mode : 'look',
           reason: msg.reason ?? '',
           seconds: Math.max(2, Math.min(15, Number(msg.seconds) || 6)),
           when: msg.when === 'past' ? 'past' : 'now',

@@ -258,6 +258,12 @@ type State = {
   setLanguage: (language: Language) => void
   setGestures: (on: boolean) => void
   setLooking: (why: string | null) => void
+  /** Whether the camera stream is open, whoever opened it. Drives the indicator. */
+  cameraOn: boolean
+  setCameraOn: (on: boolean) => void
+  /** A screen picture waiting for the owner's click (plan 11). */
+  screenAsk: { reason: string; share: () => void; decline: () => void } | null
+  setScreenAsk: (ask: State['screenAsk']) => void
   setBootNote: (n: string) => void
   pushPanel: (p: Panel) => void
   clearPanels: () => void
@@ -297,6 +303,8 @@ export const useStore = create<State>((set) => ({
   language: preferredLanguage(),
   gestures: false,
   looking: null,
+  cameraOn: false,
+  screenAsk: null,
   panels: [],
   blades: [],
   focusedBlade: null,
@@ -313,6 +321,8 @@ export const useStore = create<State>((set) => ({
   },
   setGestures: (gestures) => set({ gestures }),
   setLooking: (looking) => set({ looking }),
+  setCameraOn: (cameraOn) => set({ cameraOn }),
+  setScreenAsk: (screenAsk) => set({ screenAsk }),
   setBootNote: (bootNote) => set({ bootNote }),
   // Three is as many as fits around the reactor without crowding it. Sticky
   // panels are exempt from the cull — the tool description promises they stay

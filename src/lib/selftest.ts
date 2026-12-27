@@ -352,6 +352,16 @@ export const CAMERA_FLAT = 6
  * dropped; nothing is recorded or sent.
  */
 export function diagnoseCamera(facts: CameraFacts): Finding[] {
+  if (facts.error === 'SeeingOffError') {
+    return [
+      {
+        id: 'camera-off',
+        severity: 'warn',
+        title: 'The camera is switched off in JARVIS.',
+        fix: 'Settings → Context and capture → Camera. JARVIS works without it.',
+      },
+    ]
+  }
   switch (facts.error) {
     case '':
       break

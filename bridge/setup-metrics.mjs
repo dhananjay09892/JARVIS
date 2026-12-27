@@ -37,7 +37,7 @@ export const FINDING_IDS = [
   'mic-virtual', 'mic-muted', 'mic-wrong-device', 'mic-silent', 'mic-choice-missing',
   'noise-high', 'noise-some', 'voice-quiet', 'voice-buried',
   'speaker-silent', 'echo-high', 'echo-some',
-  'camera-unsupported', 'camera-blocked', 'camera-none', 'camera-busy', 'camera-error', 'camera-dark',
+  'camera-unsupported', 'camera-blocked', 'camera-none', 'camera-busy', 'camera-error', 'camera-dark', 'camera-off',
 ]
 /** Where the self-test ran: inside the wizard, or from Settings. */
 export const SELFTEST_PLACES = ['wizard', 'settings']
