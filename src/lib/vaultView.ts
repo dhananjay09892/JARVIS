@@ -12,7 +12,33 @@ export interface VaultRecord {
 }
 
 export interface VaultAccuracy { documents: number; date: number; total: number; target: number; missed: number }
-export interface VaultStats { enabled: boolean; records?: number; needsConfirm?: number; accuracy?: VaultAccuracy }
+export interface DueAccuracy { documents: number; date: number; amount: number; target: number; missed: number }
+export interface VaultStats { enabled: boolean; records?: number; needsConfirm?: number; accuracy?: VaultAccuracy; obligationAccuracy?: DueAccuracy }
+
+export interface Obligation {
+  id: string
+  kind: string
+  title: string
+  due: string
+  daysLeft: number
+  amount: { value: number; currency: string | null } | null
+  autopay: boolean | null
+  confirmed: boolean
+  ambiguous: boolean
+  source: string
+  words: string | null
+}
+
+export interface Subscription {
+  merchant: string
+  cadence: string
+  lastDate: string
+  lastAmount: number
+  priceIncrease: { from: number; to: number } | null
+  lines: number[]
+}
+export interface Duplicate { merchant: string; amount: number; dates: string[]; lines: number[] }
+export interface Subscriptions { subscriptions: Subscription[]; duplicates: Duplicate[]; monthlyTotal: number; skipped: number }
 
 /** The largest file the vault takes; the bridge refuses more. */
 export const MAX_VAULT_FILE_BYTES = 20 * 1024 * 1024
@@ -71,6 +97,48 @@ export function accuracyText(a: VaultAccuracy | undefined): string | null {
 }
 
 export const accuracyLow = (a: VaultAccuracy | undefined) => Boolean(a && (a.date < a.target || a.total < a.target))
+
+/** One line per thing coming up, with the words its date was read from. Plain text. */
+export function obligationLine(o: Obligation): string {
+  const n = Math.abs(o.daysLeft)
+  const when = o.daysLeft === 0 ? 'today' : o.daysLeft < 0 ? `${n} ${n === 1 ? 'day' : 'days'} overdue` : `in ${n} ${n === 1 ? 'day' : 'days'}`
+  const parts = [o.title, `due ${o.due} (${when})`]
+  if (o.amount) parts.push(`${o.amount.currency ?? ''} ${o.amount.value}`.trim())
+  if (o.autopay) parts.push('renews by itself')
+  if (!o.confirmed) parts.push(`date not confirmed${o.ambiguous ? ', day and month could be swapped' : ''}`)
+  return `${parts.join(' · ')} — ${o.source}${o.words ? `: “${o.words}”` : ''}`
+}
+
+/** The largest statement the bridge reads (characters). */
+const MAX_STATEMENT = 5_000_000
+
+export function statementProblem(name: string, size: number): string | null {
+  if (!/\.(csv|tsv|txt)$/i.test(name)) return 'Choose a CSV export from your bank or card.'
+  if (size > MAX_STATEMENT) return 'That statement is too large. Export a shorter period.'
+  return null
+}
+
+export function subscriptionsSummary(s: Subscriptions): string {
+  const n = s.subscriptions.length
+  const head = n ? `${n} recurring ${n === 1 ? 'charge' : 'charges'} · about ${s.monthlyTotal} a month` : 'No recurring charges found.'
+  if (!s.skipped) return head
+  return `${head}${n ? '.' : ''} ${s.skipped} ${s.skipped === 1 ? 'row' : 'rows'} could not be read.`
+}
+
+export function subscriptionLine(s: Subscription): string {
+  const rise = s.priceIncrease ? ` · price rose from ${s.priceIncrease.from} to ${s.priceIncrease.to}` : ''
+  return `${s.merchant} · ${s.lastAmount} ${s.cadence} · last ${s.lastDate}${rise} · lines ${s.lines.join(', ')}`
+}
+
+export const duplicateLine = (d: Duplicate) => `Possible duplicate: ${d.merchant} ${d.amount} on ${d.dates.join(' and ')} (lines ${d.lines.join(', ')})`
+
+/** The due-date reading score for Diagnostics, or null when the bridge sends none. */
+export function dueAccuracyText(a: DueAccuracy | undefined): string | null {
+  if (!a) return null
+  return `date ${a.date}% · amount ${a.amount}% on ${a.documents} made-up documents (target ${a.target}%)`
+}
+
+export const dueAccuracyLow = (a: DueAccuracy | undefined) => Boolean(a && (a.date < a.target || a.amount < a.target))
 
 /** A file as base64 without the data-URL prefix. */
 export function toBase64(buffer: ArrayBuffer): string {

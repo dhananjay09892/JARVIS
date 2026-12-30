@@ -359,7 +359,7 @@ const DEFS = [
     id: 'JARVIS_ADMIN_VAULT',
     section: 'context',
     label: 'Document vault',
-    help: 'Lets you file receipts and documents in an encrypted vault on this computer and ask JARVIS to find them. Each detail it reads shows where in the document it came from, and you confirm it. Questions that name a receipt, bill or warranty are answered on this computer. A brain sees nothing from the vault unless you also switch on brain lookups. It cannot pay or send anything. Off: nothing is read or filed; what is already filed stays encrypted until you remove it.',
+    help: 'Lets you file receipts and documents in an encrypted vault on this computer and ask JARVIS to find them. Each detail it reads shows where in the document it came from, and you confirm it. Questions that name a receipt, bill or warranty, or ask what is due this week or month, are answered on this computer. A brain sees nothing from the vault unless you also switch on brain lookups. It cannot pay or send anything. Off: nothing is read or filed; what is already filed stays encrypted until you remove it.',
     type: 'boolean',
     default: '0',
     risk: 'sensitive',

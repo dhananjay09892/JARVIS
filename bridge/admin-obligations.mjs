@@ -19,7 +19,7 @@
 
 const DAY_MS = 86_400_000
 const MAX_CSV_ROWS = 20_000
-const MAX_CSV_CHARS = 5_000_000
+export const MAX_CSV_CHARS = 5_000_000
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
 
@@ -61,7 +61,7 @@ const today = (now) => Math.floor(now / DAY_MS)
 
 // --- renewals and expiry -------------------------------------------------------
 
-const DUE_LABEL = /\b(renewal\s+date|renews?\s+on|renews?|expiry\s+date|date\s+of\s+expiry|expiration\s+date|expires?(?:\s+on)?|valid\s+(?:until|till|through|upto|up\s+to)|due\s+date|payment\s+due|next\s+payment|next\s+billing\s+date|policy\s+end|end\s+date|due\s+by|warranty\s+(?:ends|until|valid\s+till))\b/i
+const DUE_LABEL = /\b(renewal\s+date|renews?\s+on|renews?|expiry\s+date|date\s+of\s+expiry|expiration\s+date|expires?(?:\s+on)?|valid\s+(?:until|till|through|upto|up\s+to)|due\s+date|payment\s+due|next\s+payment|next\s+billing\s+date|policy\s+end|end\s+date|due\s+by|last\s+date\s+to\s+pay|pay\s+before|warranty\s+(?:ends|until|valid\s+till))\b/i
 const KINDS = [
   ['insurance', /\b(insurance|policy|premium|insured|assurance)\b/i],
   ['passport', /\bpassport\b/i],
@@ -74,6 +74,19 @@ const KINDS = [
 ]
 const AMOUNT_NEAR = /(?:(₹|rs\.?|inr|\$|usd|€|eur|£|gbp)\s*)(\d{1,3}(?:,\d{2,3})*(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)/i
 const CUR = { '₹': 'INR', rs: 'INR', 'rs.': 'INR', inr: 'INR', $: 'USD', usd: 'USD', '€': 'EUR', eur: 'EUR', '£': 'GBP', gbp: 'GBP' }
+// A figure on one of these lines is never what is payable.
+const AMOUNT_NOT = /\b(limit|minimum|available|sum\s+insured)\b/i
+const AMOUNT_LABEL = /\b(amount\s+(?:due|payable)|total|premium|fee|charge|price|amount|tax)\b/i
+
+/** The amount that goes with the due label at line `i`: a line that names it as payable wins. */
+function amountNear(lines, i) {
+  const found = lines.slice(Math.max(0, i - 3), i + 4)
+    .filter((l) => !AMOUNT_NOT.test(l))
+    .map((l) => ({ l, a: l.match(AMOUNT_NEAR) }))
+    .filter((x) => x.a)
+  return (found.find((x) => AMOUNT_LABEL.test(x.l)) ?? found[0])?.a ?? null
+}
+
 const AUTOPAY = /\b(auto[\s-]?pay|auto[\s-]?renew(?:al|s)?|standing\s+instruction|direct\s+debit)\b/i
 
 /**
@@ -91,7 +104,7 @@ export function parseObligation(raw) {
     const at = readDateIn(afterLabel) || readDateIn(lines[i]) ? i : i + 1
     const doc = lines.join('\n')
     const kind = KINDS.find(([, re]) => re.test(doc))?.[0] ?? 'other'
-    const a = lines.slice(Math.max(0, i - 3), i + 4).join(' ').match(AMOUNT_NEAR)
+    const a = amountNear(lines, i)
     return {
       kind,
       due: { value: hit.value, line: at + 1, text: lines[at].slice(0, 120), ...(hit.ambiguous ? { ambiguous: true } : {}) },
@@ -124,7 +137,8 @@ export function listObligations(records, { now = Date.now(), days = 31 } = {}) {
       autopay: o.autopay ?? null,
       confirmed: r.status === 'confirmed',
       ambiguous: !!o.due.ambiguous && r.status !== 'confirmed',
-      source: `${r.source?.name ?? 'document'}, line ${o.due.line ?? '?'}`,
+      source: o.due.line ? `${r.source?.name ?? 'document'}, line ${o.due.line}` : `${r.source?.name ?? 'document'}, set by you`,
+      words: o.due.line ? o.due.text : null,
     })
   }
   items.sort((a, b) => a.daysLeft - b.daysLeft)
