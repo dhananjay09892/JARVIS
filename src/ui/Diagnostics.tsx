@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { getMeetingStatus, meetingStatsText, type MeetingStatus } from '../lib/meetings'
 import { getKnowledgeStats, heldOutText, knowledgeStatsText, type KnowledgeStats } from '../lib/knowledge'
 import { listSkills, skillStatsText, type SkillsList } from '../lib/skills'
-import { accuracyLow, accuracyText, getVaultStats, vaultStatsText, type VaultStats } from '../lib/vault'
+import { accuracyLow, accuracyText, dueAccuracyLow, dueAccuracyText, getVaultStats, vaultStatsText, type VaultStats } from '../lib/vault'
 import { useStore } from '../store'
 import { fetchTraceStats, traceDiag, type TraceStats } from '../lib/trace'
 import { listConnectors, type ConnectorHealth } from '../lib/connectors'
@@ -434,6 +434,9 @@ export function Diagnostics() {
       <Row k="vault" v={vaultInfo === undefined ? '…' : vaultInfo === null ? 'bridge unreachable' : vaultStatsText(vaultInfo)} />
       {vaultInfo && accuracyText(vaultInfo.accuracy) && (
         <Row k="reading accuracy" v={accuracyText(vaultInfo.accuracy) ?? ''} bad={accuracyLow(vaultInfo.accuracy)} />
+      )}
+      {vaultInfo && dueAccuracyText(vaultInfo.obligationAccuracy) && (
+        <Row k="due-date accuracy" v={dueAccuracyText(vaultInfo.obligationAccuracy) ?? ''} bad={dueAccuracyLow(vaultInfo.obligationAccuracy)} />
       )}
 
       <div className="diag-sec">SKILLS</div>
