@@ -3,6 +3,10 @@ import { probeCapabilities } from './capabilities'
 
 export type PublicSettings = {
   ELEVENLABS_API_KEY_set: boolean
+  /** Household roles, guest mode and the emergency phrase (plan 30, Q109). */
+  JARVIS_HOUSEHOLD_ROLES: string
+  JARVIS_GUEST_MODE: string
+  JARVIS_EMERGENCY_PHRASE: string
   BRAVE_SEARCH_API_KEY_set: boolean
   HOME_ASSISTANT_TOKEN_set: boolean
   /** Whether a Claude API key is saved (ADR 001, Q42). The key itself never reaches the page. */

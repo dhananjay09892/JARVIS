@@ -82,6 +82,9 @@ import { openMemory } from './memory.mjs'
 import {
   createSpeakerService, createVoiceprintStore, defaultSpeakerDir, loadSpeakerEmbedder, pcm16ToFloat, speakerPreface,
 } from './speaker.mjs'
+import {
+  createTurnRoles, emergencyNotification, emergencyPanel, EMERGENCY_REPLY, saidEmergency, turnRole,
+} from './household.mjs'
 import { createSpeakerModels } from './speaker-models.mjs'
 import { openTraces } from './traces.mjs'
 import { createSetupMetrics, setupMetricsOn } from './setup-metrics.mjs'
@@ -233,8 +236,15 @@ function speakerLanguage() {
   return r && r.personId !== 'guest' ? speakerService.languageFor(r.personId) : null
 }
 function speakerRole() {
-  return speakerRecent()?.role ?? 'owner'
+  return turnRole({
+    guestMode: setting('JARVIS_GUEST_MODE') === '1',
+    enforce: setting('JARVIS_HOUSEHOLD_ROLES') !== '0',
+    speaker: speakerRecent(),
+  })
 }
+
+/** Counts since the bridge started (plan 16), at GET /household/stats. Never words or names. */
+const householdStats = { limitedTurns: 0, emergencies: 0 }
 
 /**
  * Turn traces: timings only, never what was said (see bridge/traces.mjs). On
@@ -941,7 +951,6 @@ const policy = createPolicy({
   isFrozen: killSwitch.isFrozen,
   audit,
 })
-const { decideTool } = policy
 
 /**
  * The brains JARVIS can think with (plan 21). Only Claude so far, on the Agent
@@ -2617,6 +2626,11 @@ const handleRequest = async (req, res) => {
     }
   }
 
+  if (req.method === 'GET' && requestUrl.pathname === '/household/stats') {
+    res.writeHead(200, { ...cors, 'content-type': 'application/json' })
+    return res.end(JSON.stringify(householdStats))
+  }
+
   // Speaker identification. Body is raw 16 kHz mono 16-bit little-endian PCM.
   // Only a page of ours may call these (same Origin rule as a settings save).
   if (requestUrl.pathname.startsWith('/speaker/')) {
@@ -3840,6 +3854,11 @@ wss.on('connection', (socket, req) => {
    */
   const SETTLE_CAP_MS = 400
 
+  // The role of the turn in flight (plan 30); the policy engine reads it on
+  // every tool call of this session.
+  const turnRoles = createTurnRoles()
+  const sessionPolicy = policy.forSpeaker(turnRoles.current)
+
   const announceTool = (id, name) => {
     if (!name || (id && seenTools.has(id))) return
     if (id) seenTools.add(id)
@@ -3852,7 +3871,7 @@ wss.on('connection', (socket, req) => {
     // the user, and the badge would be describing the very thing they can see.
     if (name.startsWith('mcp__jarvis_ui__')) return
     if (name.startsWith('mcp__jarvis_memory__')) return
-    if (decideTool(name)) return sendTurn({ type: 'tool', name })
+    if (sessionPolicy.decideTool(name)) return sendTurn({ type: 'tool', name })
     if (id) heldTools.set(id, name)
   }
 
@@ -3923,7 +3942,7 @@ wss.on('connection', (socket, req) => {
     systemPrompt: SYSTEM_PROMPT,
     model: modelFor(voiceBrain),
     effort: currentEffort(),
-    policy,
+    policy: sessionPolicy,
     // Once this session has read private content, opening, fetching or
     // sending to a destination the owner did not name waits for an approval
     // card (plan 08, phase 2; taint.mjs).
@@ -4031,6 +4050,7 @@ wss.on('connection', (socket, req) => {
             break
 
           case 'done': {
+            turnRoles.finish()
             sm?.done(e)
             // A short reply after a tool turn stays on the deep path.
             router.turnEnded({ usedTools: turnUsedTools })
@@ -4114,16 +4134,31 @@ wss.on('connection', (socket, req) => {
       // Q30), read per turn so a change in Settings applies at once. Whatever
       // the page adds rides after it.
       const pagePreface = typeof msg.preface === 'string' ? msg.preface.slice(0, 1000) : ''
-      const who = speakerPreface(speakerRecent())
-      const preface = [languagePreface(readPersonProfile(setting, speakerLanguage()), msg.text), who, pagePreface].filter(Boolean).join('\n')
+      const role = speakerRole()
+      // Someone other than the owner gets no saved memories, files, receipts,
+      // skills or page context, and the policy engine narrows their tools.
+      const limited = role !== 'owner'
+      const who = setting('JARVIS_GUEST_MODE') === '1'
+        ? speakerPreface({ role: 'guest' })
+        : speakerPreface(speakerRecent())
+      const preface = [languagePreface(readPersonProfile(setting, speakerLanguage()), msg.text), who, limited ? '' : pagePreface].filter(Boolean).join('\n')
       // Persisted now, so a refresh right after cannot lose the question. A turn
       // id this conversation has already seen is a retry and is dropped.
       const stored = sm && id ? sm.receive({ id, text: msg.text, preface }) : null
       if (sm && id && !stored) return
+      // The emergency phrase is for anyone, so it is checked before any role
+      // rule, and raised at once through the notification policy.
+      const emergency = saidEmergency(msg.text, setting('JARVIS_EMERGENCY_PHRASE'))
+      if (emergency) {
+        householdStats.emergencies += 1
+        const alert = emergencyNotification()
+        try { notifier?.submit(alert) } catch (err) { console.error('[jarvis] emergency alert failed:', err?.message ?? err) }
+        send({ type: 'panel', panel: emergencyPanel(alert.id) })
+      }
       // Gathered now and kept in arrival order, but never stored with the
       // conversation: context goes stale, and a retry should get fresh slices.
       // The page's socket is the owner's; other actors pass their own role.
-      const context = contextQueue.then(() => contextBroker.forTurn(msg.text, { role: speakerRole() }))
+      const context = contextQueue.then(() => contextBroker.forTurn(msg.text, { role }))
       contextQueue = context.catch(() => {})
       void settling.then(() => context).catch(() => null).then(async (gathered) => {
         // A question the owner's restricted folders answer is answered here, from
@@ -4131,7 +4166,16 @@ wss.on('connection', (socket, req) => {
         // conversation says only that it happened, so the passages cannot come
         // back later as memory context for a brain.
         // A question about the owner's receipts is answered from the vault, here.
-        const receipts = vaultLocalReply(msg.text, { vault: adminVault, enabled: vaultOn })
+        if (emergency) {
+          answering = id
+          stored?.start({ withContext: false })
+          sm?.delta(EMERGENCY_REPLY)
+          sm?.done({ reason: 'complete' })
+          sendTurn({ type: 'text', delta: EMERGENCY_REPLY })
+          sendTurn({ type: 'done', text: EMERGENCY_REPLY, costUsd: 0 })
+          return
+        }
+        const receipts = limited ? null : vaultLocalReply(msg.text, { vault: adminVault, enabled: vaultOn })
         if (receipts) {
           answering = id
           stored?.start()
@@ -4141,7 +4185,7 @@ wss.on('connection', (socket, req) => {
           sendTurn({ type: 'done', text: receipts.text, costUsd: 0 })
           return
         }
-        const local = knowledgeLocalReply(msg.text)
+        const local = limited ? null : knowledgeLocalReply(msg.text)
         if (local) {
           answering = id
           stored?.start()
@@ -4151,15 +4195,15 @@ wss.on('connection', (socket, req) => {
           sendTurn({ type: 'done', text: local.text, costUsd: 0 })
           return
         }
-        const ranSkill = await skillNote(msg.text)
-        const fromFiles = knowledgeNote(msg.text)
+        const ranSkill = limited ? '' : await skillNote(msg.text)
+        const fromFiles = limited ? '' : knowledgeNote(msg.text)
         answering = id
         const plain = preface ? `${preface}\n\n${msg.text}` : msg.text
-        const turn = stored ? stored.start() : plain
+        const turn = stored ? stored.start({ withContext: !limited }) : plain
         // Only the owner's own words name destinations. Memory context riding
         // along with the turn is private content, so it taints the session.
-        taint.noteOwnerText(msg.text)
-        if (turn !== plain && turn !== msg.text) taint.markPrivate('saved memories and earlier conversation')
+        if (!limited) taint.noteOwnerText(msg.text)
+        if (!limited && turn !== plain && turn !== msg.text) taint.markPrivate('saved memories and earlier conversation')
         const slices = gathered?.slices ?? []
         if (hasPrivate(slices)) taint.markPrivate(`context: ${slices.map((s) => s.source).join(', ')}`)
         const block = renderContext(slices)
@@ -4167,6 +4211,9 @@ wss.on('connection', (socket, req) => {
         if (fromFiles) taint.markPrivate('passages from the knowledge base')
         const withBlock = block ? `${block}\n\n${turn}` : turn
         const text = [withBlock, ranSkill, fromFiles].filter(Boolean).join('\n\n')
+        // The role applies from here until this turn's `done`.
+        turnRoles.start(role)
+        if (limited) householdStats.limitedTurns += 1
         // Routed on the owner's own words, never the memory context.
         handOver(id, msg.text, text)
       })

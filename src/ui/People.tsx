@@ -11,7 +11,7 @@ import {
  * is numbers kept on this computer; Delete removes it for good.
  */
 
-const ROLE_LABEL: Record<string, string> = { owner: 'You (owner)', member: 'Household member', child: 'Child' }
+const ROLE_LABEL: Record<string, string> = { owner: 'You (owner)', member: 'Adult in the household', child: 'Child' }
 
 const LANG_LABEL: Record<string, string> = { en: 'English', gu: 'Gujarati', hi: 'Hindi' }
 const REPLY_OPTIONS: [string, string][] = [
