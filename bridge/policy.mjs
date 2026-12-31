@@ -419,6 +419,36 @@ function frozenNow(isFrozen) {
   }
 }
 
+// ---------------------------------------------------------------------------
+// Household roles (plan 30). Anyone but the owner gets only what is listed
+// here, and still through every rule below: a role narrows, it never grants.
+
+/** JARVIS's own screen: all a child gets. ToolSearch only loads tool definitions. */
+const CHILD_BUILTINS = new Set(['ToolSearch'])
+const ROLE_BUILTINS = Object.freeze({
+  member: new Set(['ToolSearch', 'WebSearch', 'WebFetch']),
+  guest: new Set(['ToolSearch', 'WebSearch']),
+  child: CHILD_BUILTINS,
+})
+
+/** Whether the person speaking may use this tool at all. Unknown roles are guests. */
+export function roleAllows(role, name) {
+  if (role === 'owner') return true
+  const server = mcpServerOf(name)
+  if (server) return server === 'jarvis' || server === 'jarvis_ui'
+  return (Object.hasOwn(ROLE_BUILTINS, role) ? ROLE_BUILTINS[role] : ROLE_BUILTINS.guest).has(name)
+}
+
+/** A role reading that cannot be taken counts as a guest. */
+function roleNow(speaker) {
+  if (!speaker) return 'owner'
+  try {
+    return speaker()
+  } catch {
+    return 'guest'
+  }
+}
+
 /**
  * Which rule settles a tool call, and whether it runs.
  *
@@ -427,7 +457,7 @@ function frozenNow(isFrozen) {
  * it. The order of the checks is the policy; the table in policy.test.mjs pins
  * every branch.
  */
-function toolRule(name, { allowWrites, isMemoryTool, isWorkflowTool, isTaskTool, isFrozen, connectorRule }, agentId = null) {
+function toolRule(name, { allowWrites, isMemoryTool, isWorkflowTool, isTaskTool, isFrozen, connectorRule }, agentId = null, speaker = null) {
   const writes = (rule) => ({ allow: allowWrites, rule })
   const fixed = (allow, rule) => ({ allow, rule })
 
@@ -436,6 +466,7 @@ function toolRule(name, { allowWrites, isMemoryTool, isWorkflowTool, isTaskTool,
   if (typeof name !== 'string' || name === '') return fixed(false, 'malformed-name')
   const never = neverRuleFor(name)
   if (never) return fixed(false, never.id)
+  if (!roleAllows(roleNow(speaker), name)) return fixed(false, 'role-limited')
   if (name === 'Task' || name === 'Agent') return writes('subagent')
   if (READ_ONLY_BUILTINS.has(name)) return fixed(true, 'read-only-builtin')
   if (WRITE_BUILTINS.has(name)) return writes('write-builtin')
@@ -667,6 +698,7 @@ export const RULE_REASONS = Object.freeze({
   'read-name': 'The tool name begins with a read verb.',
   'no-read-verb': 'The tool name does not begin with a read verb, so it needs general writes.',
   'unknown-builtin': 'An unknown built-in tool needs general writes.',
+  'role-limited': 'Only the owner may ask for this; the person speaking has a limited role.',
   'unknown-action': 'Only tool calls are decided by policy so far; anything else is refused.',
   // Connectors (plans/connectors). Each capability is a separate grant.
   'connector-read': 'A connector read the owner granted.',
@@ -709,6 +741,7 @@ export const DENY_MESSAGES = Object.freeze({
     'For commands or GitHub pushes, use mcp__jarvis_development__run_command ' +
     'and wait for browser approval. Other effectful actions are unavailable.',
   worker: 'Blocked. Use the workspace and development tools; commands wait for owner approval.',
+  role: 'Not allowed for the person speaking. Tell them in one sentence that only the owner can ask for that.',
   guardFailed: 'Not sent: the safety check could not finish. Tell the owner in one sentence.',
 })
 
@@ -752,14 +785,15 @@ export function createPolicy(options) {
   const audit = typeof options?.audit === 'function' ? options.audit : null
 
   /** Decisions as one session takes them; the agent id only matters for the delegation tools. */
-  const decideAs = (agentId = null) => (action) => {
+  const decideAs = (agentId = null, speaker = null) => (action) => {
     if (action?.kind !== 'tool') {
       return { verdict: 'deny', rule: 'unknown-action', reason: RULE_REASONS['unknown-action'] }
     }
-    const { allow, rule } = toolRule(action.name, opts, agentId)
+    const { allow, rule } = toolRule(action.name, opts, agentId, speaker)
     return { verdict: allow ? 'allow' : 'deny', rule, reason: RULE_REASONS[rule] }
   }
-  const decideToolAs = (agentId = null) => (name) => decideAs(agentId)({ kind: 'tool', name }).verdict === 'allow'
+  const decideToolAs = (agentId = null, speaker = null) => (name) =>
+    decideAs(agentId, speaker)({ kind: 'tool', name }).verdict === 'allow'
   const denyBy = (rule) => ({ verdict: 'deny', rule, reason: RULE_REASONS[rule] })
 
   /**
@@ -773,13 +807,13 @@ export function createPolicy(options) {
    * else the words handed back to the model.
    */
   const authorize = async ({
-    name, input, actor = 'voice', stage = 'pre-tool-use', guard = null, reason = DENY_MESSAGES.hook, log = console, agentId = null,
+    name, input, actor = 'voice', stage = 'pre-tool-use', guard = null, reason = DENY_MESSAGES.hook, log = console, agentId = null, speaker = null,
   } = {}) => {
     let refusal = null
     const request = { kind: 'tool', name }
-    let decision = decideAs(agentId)(request)
+    let decision = decideAs(agentId, speaker)(request)
     if (decision.verdict !== 'allow') {
-      refusal = reason
+      refusal = decision.rule === 'role-limited' ? DENY_MESSAGES.role : reason
     } else if (guard) {
       try {
         refusal = await guard(name, input)
@@ -800,18 +834,23 @@ export function createPolicy(options) {
    * of a worker running as a named agent (agent-runtime.mjs); every decision
    * is taken by the same `decide` as everyone else's.
    */
-  const view = (agentId = null) => Object.freeze({
+  const view = (agentId = null, speaker = null) => Object.freeze({
     allowWrites: opts.allowWrites,
-    decide: decideAs(agentId),
-    decideTool: decideToolAs(agentId),
+    decide: decideAs(agentId, speaker),
+    decideTool: decideToolAs(agentId, speaker),
     disallowedTools: () => (opts.allowWrites ? [] : [...GENERAL_WRITE_TOOLS]),
-    authorize: (call = {}) => authorize({ ...call, agentId: call.agentId ?? agentId }),
+    authorize: (call = {}) => authorize({ ...call, agentId: call.agentId ?? agentId, speaker }),
     /** The same policy, with this agent's id on every audit entry it writes. */
-    forAgent: (id) => view(typeof id === 'string' && id ? id : null),
+    forAgent: (id) => view(typeof id === 'string' && id ? id : null, speaker),
+    /**
+     * The same policy for a session someone is speaking to (plan 30).
+     * `role()` is read on every decision; anything but 'owner' narrows it.
+     */
+    forSpeaker: (role) => view(agentId, typeof role === 'function' ? role : () => 'guest'),
     preToolUse: ({ reason = DENY_MESSAGES.hook, guard = null, log = console, actor = 'voice' } = {}) => {
       const hook = async (input) => {
         const { refusal } = await authorize({
-          name: input?.tool_name, input: input?.tool_input, actor, stage: 'pre-tool-use', guard, reason, log, agentId,
+          name: input?.tool_name, input: input?.tool_input, actor, stage: 'pre-tool-use', guard, reason, log, agentId, speaker,
         })
         return refusal === null ? {} : {
           hookSpecificOutput: {
@@ -832,11 +871,11 @@ export function createPolicy(options) {
       const message = DENY_MESSAGES[context] ?? DENY_MESSAGES.voice
       return async (toolName) => {
         const request = { kind: 'tool', name: toolName }
-        const decision = decideAs(agentId)(request)
+        const decision = decideAs(agentId, speaker)(request)
         const ok = decision.verdict === 'allow'
         recordDecision(audit, console, { actor: context === 'worker' || context === 'chat' ? context : 'voice', stage: 'can-use-tool', request, decision, ...(agentId && { agentId }) })
         log?.(`[jarvis] tool ${toolName} -> ${ok ? 'allow' : 'deny'}`)
-        return ok ? { behavior: 'allow' } : { behavior: 'deny', message }
+        return ok ? { behavior: 'allow' } : { behavior: 'deny', message: decision.rule === 'role-limited' ? DENY_MESSAGES.role : message }
       }
     },
   })

@@ -17,6 +17,7 @@ import { createWizardTracker, postSetupEvent } from '../lib/setupMetrics'
 import { languageProfileFrom, setReflexesEnabled, setReflexLanguageProfile } from '../lib/reflex'
 import { setBriefingOfferTime } from '../lib/briefing'
 import { People } from './People'
+import { Household } from './Household'
 import {
   getSettings,
   getSettingsSchema,
@@ -87,6 +88,9 @@ const FALLBACK: Record<string, Pick<SettingDef, 'default' | 'options' | 'help'>>
   JARVIS_TEXT_SCRIPT: { default: 'native', options: ['native', 'roman'], help: '' },
   JARVIS_SETUP_METRICS: { default: '0', help: '' },
   JARVIS_SPEAKER_ID: { default: '0', help: '' },
+  JARVIS_HOUSEHOLD_ROLES: { default: '1', help: '' },
+  JARVIS_GUEST_MODE: { default: '0', help: '' },
+  JARVIS_EMERGENCY_PHRASE: { default: 'off', help: '' },
   JARVIS_ALERTS: { default: '1', help: '' },
   JARVIS_QUIET_HOURS: { default: '22:00-07:00', help: '' },
   JARVIS_CONTEXT: { default: '0', help: '' },
@@ -1192,6 +1196,7 @@ export function Settings() {
 
             <h3>People</h3>
             <People on={s.JARVIS_SPEAKER_ID === '1'} onToggle={(on) => patchSetting({ JARVIS_SPEAKER_ID: on ? '1' : '0' })} />
+            <Household s={s} busy={busy} onChange={patchSetting} />
 
             <h3>Diagnostics</h3>
             {metricsToggle}

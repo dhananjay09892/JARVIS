@@ -110,16 +110,19 @@ export function createSessionMemory({ memory, requestedId, listProjects = () => 
       const stored = safe('begin turn', () => memory.beginTurn(conversation.id, id, text), { duplicate: false, replyId: null, userId: Number.MAX_SAFE_INTEGER })
       if (stored.duplicate) return null
       return {
-        start() {
+        /** `withContext: false` sends no saved memories: for a speaker who is not the owner. */
+        start({ withContext = true } = {}) {
           // A turn that never got a result is over now, whatever the SDK says.
           abandon()
           turn = { id, userText: text, replyId: stored.replyId, text: '', started: false, flushedAt: 0, interrupted: false }
           const named = detectProject(text, safe('projects', listProjects, []))
           if (named) setProject(named)
-          const context = safe('context', () => memory.buildContext({
-            conversationId: conversation.id, prompt: text, project, restore: first, beforeMessageId: stored.userId, seen,
-          }), { text: '' })
-          first = false
+          const context = withContext
+            ? safe('context', () => memory.buildContext({
+                conversationId: conversation.id, prompt: text, project, restore: first, beforeMessageId: stored.userId, seen,
+              }), { text: '' })
+            : { text: '' }
+          if (withContext) first = false
           const parts = [preface, context.text].filter(Boolean)
           return parts.length ? `${parts.join('\n\n')}${context.text ? "\n\nThe owner's message:\n" : '\n\n'}${text}` : text
         },

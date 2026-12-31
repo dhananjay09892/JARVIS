@@ -394,7 +394,9 @@ test('server.mjs routes every tool path through policy.mjs', () => {
   assert.equal(count(/\bquery\(/g), 0, 'agents start through the brain, not the SDK')
   const agents = count(/\b(brain|voiceBrain|chatBrain)\.converse\(\{/g)
   assert.ok(agents >= 4, 'expected the voice session, the task worker, named agents and chat turns')
-  assert.equal(count(/^\s+policy,$/gm), agents, 'every session is given the policy engine')
+  assert.equal(count(/^\s+policy(: sessionPolicy)?,$/gm), agents, 'every session is given the policy engine')
+  // The voice session's is the same engine, narrowed by who is speaking (plan 30).
+  assert.match(src, /const sessionPolicy = policy\.forSpeaker\(turnRoles\.current\)/)
   // Chat turns narrow the tools by role first, and named agents by their
   // allow-list and budget; both then run the same taint guard.
   assert.equal(
