@@ -272,3 +272,23 @@ test('Matrix card: address and token cleared together, no private answers, daily
   assert.equal(reg.pattern.source, cap.pattern.source)
   assert.equal(reg.default, cap.fallback)
 })
+
+test('Messenger card: three secrets cleared together, no private answers, daily cap matches the registry', () => {
+  const messenger = channelCard('messenger')!
+  const fields = ['MESSENGER_APP_SECRET', 'MESSENGER_PAGE_ACCESS_TOKEN', 'MESSENGER_VERIFY_TOKEN']
+  assert.deepEqual(messenger.secrets.map((s) => s.setting), fields)
+  assert.deepEqual(clearPatch(messenger), Object.fromEntries(fields.map((f) => [f, ''])))
+  assert.deepEqual(switchPatch(messenger, true), { JARVIS_MESSENGER: '1' })
+  assert.deepEqual(privatePatch(messenger, true), {}, 'nothing can turn private answers on for Messenger')
+  assert.match(messenger.noPrivateNote ?? '', /never sends answers from your mail/)
+  assert.match(messenger.pairInstruction('ABCD2345'), /\/pair ABCD2345/)
+  assert.equal(messenger.testName!('My Page'), 'the Page My Page')
+  assert.equal(messenger.testName!(undefined), 'your Facebook Page')
+
+  const cap = messenger.numbers![0]
+  assert.deepEqual(numberPatch(cap, ' 25 '), { JARVIS_MESSENGER_DAILY_CAP: '25' })
+  const reg = (Array.isArray(REGISTRY) ? REGISTRY : Object.values(REGISTRY)).find((r: { id: string }) => r.id === cap.setting) as { pattern: RegExp; default: string }
+  assert.equal(reg.pattern.source, cap.pattern.source)
+  assert.equal(reg.default, cap.fallback)
+  for (const id of [messenger.switchSetting, ...fields]) assert.ok((Array.isArray(REGISTRY) ? REGISTRY : Object.values(REGISTRY)).some((r: { id: string }) => r.id === id), `${id} is in the registry`)
+})
