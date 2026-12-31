@@ -129,7 +129,7 @@ const NOTIFICATION = {
   clean: { actions: (list) => list.map(({ id, label }) => ({ id, label })) },
 }
 
-const CHANNEL_IDS = ['telegram', 'slack', 'discord', 'sms', 'whatsapp', 'signal', 'feishu', 'google_chat', 'line', 'matrix', 'email']
+const CHANNEL_IDS = ['telegram', 'slack', 'discord', 'sms', 'whatsapp', 'signal', 'feishu', 'google_chat', 'line', 'matrix', 'mattermost', 'email']
 
 /**
  * `ChannelEvent` in shared/contracts.ts (plan 20, Q79): one message a channel

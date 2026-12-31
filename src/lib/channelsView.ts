@@ -26,7 +26,7 @@ export type ChannelNumber = {
 }
 
 export type ChannelCardSpec = {
-  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles' | 'feishu' | 'gmail' | 'google_chat' | 'line' | 'matrix'
+  id: 'telegram' | 'slack' | 'discord' | 'sms' | 'email' | 'whatsapp' | 'signal' | 'bluebubbles' | 'feishu' | 'gmail' | 'google_chat' | 'line' | 'matrix' | 'mattermost'
   title: string
   /** Per-channel on/off switch. */
   switchSetting: string
@@ -359,6 +359,32 @@ export const CHANNEL_CARDS: readonly ChannelCardSpec[] = [
     testName: (u) => (u ? `Matrix account ${u}` : 'your Matrix bot account'),
     pairInstruction: (code) => `Send /pair ${code} to the JARVIS bot in a direct message on Matrix, from your own account, within 10 minutes.`,
     accountNoun: 'Matrix account',
+  },
+  {
+    id: 'mattermost',
+    title: 'Mattermost',
+    switchSetting: 'JARVIS_MATTERMOST',
+    switchLabel: 'Use my Mattermost bot account',
+    secrets: [
+      { setting: 'MATTERMOST_URL', label: 'Server address', placeholder: 'https://chat.example.org', plain: true },
+      { setting: 'MATTERMOST_TOKEN', label: 'Bot access token', placeholder: 'Paste the bot account\'s access token' },
+    ],
+    intro:
+      'Message JARVIS in Mattermost with a bot account on your own server (Integrations → Bot Accounts; a person\'s own token is refused). Only direct messages from people you pair are answered; channels and group messages are ignored. Links in replies are shown as plain text. Your server and its admins can read these messages.',
+    noPrivateNote: 'Over Mattermost JARVIS never sends answers from your mail, calendar or files, and never asks for approvals. Look in the app for those.',
+    numbers: [
+      {
+        setting: 'JARVIS_MATTERMOST_DAILY_CAP',
+        label: 'Messages JARVIS may send per day',
+        fallback: '100',
+        pattern: /^[1-9]\d{0,4}$/,
+        hint: 'A whole number from 1 to 99999.',
+        per: 'day',
+      },
+    ],
+    testName: (u) => (u ? `Mattermost account ${u}` : 'your Mattermost bot account'),
+    pairInstruction: (code) => `Send /pair ${code} to the JARVIS bot in a direct message on Mattermost, from your own account, within 10 minutes.`,
+    accountNoun: 'Mattermost account',
   },
 ]
 

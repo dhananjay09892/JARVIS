@@ -39,6 +39,7 @@ export const ADAPTERS = Object.freeze({
   google_chat: () => import('./google_chat.mjs'),
   line: () => import('./line.mjs'),
   matrix: () => import('./matrix.mjs'),
+  mattermost: () => import('./mattermost.mjs'),
 })
 
 export const REPLIES = Object.freeze({

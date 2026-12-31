@@ -272,3 +272,22 @@ test('Matrix card: address and token cleared together, no private answers, daily
   assert.equal(reg.pattern.source, cap.pattern.source)
   assert.equal(reg.default, cap.fallback)
 })
+
+test('Mattermost card: address and token cleared together, no private answers, daily cap matches the registry', () => {
+  const mm = channelCard('mattermost')!
+  const fields = ['MATTERMOST_URL', 'MATTERMOST_TOKEN']
+  assert.deepEqual(mm.secrets.map((s) => s.setting), fields)
+  assert.deepEqual(clearPatch(mm), Object.fromEntries(fields.map((f) => [f, ''])))
+  assert.deepEqual(switchPatch(mm, true), { JARVIS_MATTERMOST: '1' })
+  assert.deepEqual(privatePatch(mm, true), {}, 'nothing can turn private answers on for Mattermost')
+  assert.match(mm.noPrivateNote ?? '', /never sends answers from your mail/)
+  assert.match(mm.pairInstruction('ABCD2345'), /\/pair ABCD2345/)
+  assert.equal(mm.testName!('@jarvis'), 'Mattermost account @jarvis')
+  assert.equal(mm.testName!(undefined), 'your Mattermost bot account')
+
+  const cap = mm.numbers![0]
+  assert.deepEqual(numberPatch(cap, ' 25 '), { JARVIS_MATTERMOST_DAILY_CAP: '25' })
+  const reg = (Array.isArray(REGISTRY) ? REGISTRY : Object.values(REGISTRY)).find((r: { id: string }) => r.id === cap.setting) as { pattern: RegExp; default: string }
+  assert.equal(reg.pattern.source, cap.pattern.source)
+  assert.equal(reg.default, cap.fallback)
+})
