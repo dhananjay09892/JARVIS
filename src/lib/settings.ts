@@ -97,6 +97,8 @@ export type PublicSettings = {
   /** '1' | '0' — Home Assistant, read and (with writes on) switch allowed devices (Q102). '' means the default (off). */
   JARVIS_HOME_ASSISTANT: string
   JARVIS_HOME_ASSISTANT_URL: string
+  /** '1' | '0' — the brain may read allowed devices' states (plan 09, Q152). '' means the default (off). */
+  JARVIS_HOME_ASSISTANT_BRAIN: string
   /** Allowed entity ids, "light.a,switch.b" or 'none'. */
   JARVIS_HOME_ASSISTANT_ENTITIES: string
   /** '1' | '0' — meeting capture and minutes (plan 33, Q97). '' means the default (off). */

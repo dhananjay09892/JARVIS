@@ -20,6 +20,9 @@ export function createHomeRoutes({ home, getAllowed = () => [], setAllowed = () 
       if (method === 'GET' && path === '/home/candidates') return reply(await home().candidates())
       if (method !== 'POST') return null
       if (!body || typeof body !== 'object') return fail(400, 'Send JSON.')
+      // The page asks with POST: a browser sends no Origin on a same-origin GET,
+      // and the bridge answers this route only to its own pages.
+      if (path === '/home/candidates') return reply(await home().candidates())
       if (path === '/home/allow') {
         if (!Array.isArray(body.entities)) return fail(400, 'Send the list of entities.')
         if (body.entities.length > MAX_ALLOWED) return fail(400, `At most ${MAX_ALLOWED} devices can be allowed.`)

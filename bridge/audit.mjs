@@ -30,12 +30,15 @@ import { redact } from './memory.mjs'
 
 /**
  * The kinds of entry. A policy decision, an approval card, a tool result,
- * a message on a channel (plan 20: received, rejected, sent or failed), and
- * something done in the document vault (plan 31).
+ * a message on a channel (plan 20: received, rejected, sent or failed),
+ * something done in the document vault (plan 31), and a request to switch a
+ * smart home device (plan 09).
  */
-export const ENTRY_TYPES = ['decision', 'approval', 'result', 'channel', 'vault']
+export const ENTRY_TYPES = ['decision', 'approval', 'result', 'channel', 'vault', 'home']
 /** What happened in the vault. Ids and counts only; nothing from a document. */
 export const VAULT_ACTIONS = ['ingest', 'confirm', 'remove', 'search', 'brain-read']
+/** What a smart home control call asked for; `other` is anything else. */
+export const HOME_ACTIONS = ['turn_on', 'turn_off', 'toggle', 'other']
 /** Who asked: the voice session, a background worker, or a chat channel (plan 20). */
 export const ACTORS = ['voice', 'worker', 'system', 'chat']
 /** What happened to a channel message. Content is never logged, only ids, lengths and the rule. */
@@ -131,6 +134,10 @@ export function normaliseEntry(input) {
     const status = word(input.status, /^[a-z-]{1,32}$/)
     if (status) entry.status = status
     if (Number.isInteger(input.hits) && input.hits >= 0) entry.hits = input.hits
+  } else if (type === 'home') {
+    entry.action = oneOf(HOME_ACTIONS, input.action, 'home action')
+    entry.entity = word(input.entity, /^[a-z_]{1,32}\.[a-z0-9_]{1,96}$/) ?? 'unknown'
+    entry.state = oneOf(['done', 'refused'], input.state, 'home state')
   } else {
     entry.request = toolRequest(input.request)
     entry.result = { error: input.result?.error === true }

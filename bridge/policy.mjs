@@ -81,6 +81,10 @@ export const MEETING_TOOL_NAMES = Object.freeze(['read_meeting'])
 export const VAULT_TOOL_SERVER = 'jarvis_vault'
 export const VAULT_TOOL_NAMES = Object.freeze(['find_receipt', 'list_receipts'])
 
+/** The smart home read (home-assistant-tools.mjs). Read-only: no tool here switches anything. */
+export const HOME_TOOL_SERVER = 'jarvis_home'
+export const HOME_TOOL_NAMES = Object.freeze(['get_home_state'])
+
 /**
  * The Browser Operator's server (browser-operator.mjs): the owner's own
  * browser, one step at a time. Opening and reading pages is reading, like the
@@ -504,6 +508,8 @@ function toolRule(name, { allowWrites, isMemoryTool, isWorkflowTool, isTaskTool,
     // The document vault: two reads of the owner's own receipts, redacted, and
     // only offered when the owner switched brain access on. Nothing else runs.
     if (server === VAULT_TOOL_SERVER) return fixed(VAULT_TOOL_NAMES.includes(tool), 'own-server-list')
+    // Smart home: one read of the devices on the owner's allow-list. Nothing else runs.
+    if (server === HOME_TOOL_SERVER) return fixed(HOME_TOOL_NAMES.includes(tool), 'own-server-list')
     // Saved memories are local data. These tools can neither act nor approve.
     if (server === 'jarvis_memory') return fixed(isMemoryTool(tool) === true, 'own-server-list')
     // Recipes can only be changed through an approval card, and their action

@@ -256,6 +256,9 @@ const LOCAL_BUILTINS = new Set([
 const LOCAL_SERVERS = new Set([
   'jarvis_ui', 'jarvis_memory', 'jarvis_workspace', 'jarvis_development',
   'jarvis_workflows', 'jarvis_eyes', 'jarvis_apps', 'jarvis_task', 'jarvis_coder', 'jarvis_briefing',
+  // Asks only the owner's own Home Assistant, about an allow-listed entity. An
+  // entity name such as `light.kitchen` must not read as a web address.
+  'jarvis_home',
 ])
 
 /** Browser tools that move data into a page, or move the browser somewhere. */
