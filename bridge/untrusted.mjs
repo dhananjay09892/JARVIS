@@ -396,6 +396,8 @@ export function needsUntrustedNotice(toolName) {
   const name = String(toolName ?? '')
   if (!name) return true
   const mcp = /^mcp__(.+?)__/.exec(name)
+  // A picture of the screen shows whatever is on it, much of it written by others.
+  if (name === 'mcp__jarvis_eyes__look_at_screen') return true
   if (mcp) return !SELF_LABELLED_SERVERS.has(mcp[1])
   return !QUIET_BUILTINS.has(name)
 }

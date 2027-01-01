@@ -34,6 +34,14 @@ computer. If you turn on "Let JARVIS take real actions" it can run commands and
 change files. You are responsible for what you approve - read each approval
 before you accept it.
 
+THE CAMERA AND YOUR SCREEN
+JARVIS uses the camera only when you ask it to look or watch, open the camera
+window, turn on hand gestures or test the camera, and shows a marker while it is
+on. It can ask for one picture of your screen only if you switch that on, and you
+choose what to share each time. A picture it looks at goes to the AI service you
+use. No video is saved. You can turn the camera off in Settings. Other people in
+view have privacy rights: tell them, and follow the law where you live.
+
 WHILE IT WAITS FOR "HEY JARVIS"
 After you click INITIALISE, JARVIS keeps the microphone open until you close
 it. By default an offline wake word (openWakeWord) listens for "Hey Jarvis" on

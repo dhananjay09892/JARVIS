@@ -220,6 +220,24 @@ ElevenLabs key) once at boot and picks the engines.
 
 ---
 
+## What JARVIS can see
+
+These are the places the camera or the screen is captured:
+
+| Path | When | What leaves this computer |
+|---|---|---|
+| Look, watch | You ask it to look | One picture, or one grid of frames, to the brain you use |
+| Look at my screen (off by default) | You ask, then click and choose what to share | One picture to the brain you use |
+| Camera window | You ask to open it | Nothing; the last 10 seconds are held in memory for "what did I just do" |
+| Hand gestures | You press G | Nothing; tracked on this computer |
+| Camera check | You press Test camera | Nothing |
+| Meeting call sound | You start it and share | The browser's picker offers a picture; it is stopped at once and only sound is used |
+
+No video is saved. A CAMERA ON or LOOKING marker is on screen while the camera is
+open. **Settings → Context and capture → Camera** turns off every camera path and
+screen looking at once. It does not cover the browser tools, which can read and
+screenshot pages in your browser, or tools you add yourself.
+
 ## What JARVIS can do
 
 Beyond answering, JARVIS reaches every MCP server in your Claude

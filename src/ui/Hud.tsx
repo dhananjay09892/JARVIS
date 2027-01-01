@@ -166,6 +166,8 @@ export function Hud() {
   const wakeListening = useStore((s) => s.wakeListening)
   const gestures = useStore((s) => s.gestures)
   const looking = useStore((s) => s.looking)
+  const cameraOn = useStore((s) => s.cameraOn)
+  const screenAsk = useStore((s) => s.screenAsk)
   const ui = useStore((s) => s.ui)
 
   // accentFor folds JARVIS's overrides in over the phase colour, so one
@@ -373,9 +375,17 @@ export function Hud() {
       {/* Above even the effects: the reticle shows where a press will land, and
           a press that lands under a flourish is a press you cannot aim. */}
       <Pointer />
-      {(gestures || looking) && (
+      {(gestures || looking || cameraOn) && (
         <div className="hands-live">
-          {looking ? `LOOKING — ${looking.toUpperCase()}` : 'CAMERA ON · G TO STOP'}
+          {looking ? `LOOKING — ${looking.toUpperCase()}` : gestures ? 'CAMERA ON · G TO STOP' : 'CAMERA ON'}
+        </div>
+      )}
+      {screenAsk && (
+        <div className="screen-ask" role="alertdialog" aria-label="Share one picture of your screen">
+          <p>JARVIS wants one picture of your screen: {screenAsk.reason}</p>
+          <p className="mem-note">You choose what to share. One picture goes to the brain you use; no video is kept.</p>
+          <button onClick={screenAsk.share}>Choose what to share</button>
+          <button onClick={screenAsk.decline}>No</button>
         </div>
       )}
       <GestureGuide live={gestures} />

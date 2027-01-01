@@ -322,6 +322,28 @@ const DEFS = [
   // The context broker (plan 14 phase 1, Q39). The master switch is the opt-in;
   // each source can then be revoked on its own. See bridge/context-broker.mjs.
   {
+    id: 'JARVIS_SEEING',
+    section: 'context',
+    label: 'Camera',
+    help: 'Lets JARVIS use the camera when you ask it to look or watch, for hand gestures and for the camera window. Off: the camera is never opened, and screen looking is off too. It does not cover the browser tools, which read pages in your browser.',
+    type: 'boolean',
+    default: '1',
+    risk: 'sensitive',
+    apply: 'live',
+    visibleIn: 'simple',
+  },
+  {
+    id: 'JARVIS_SCREEN_LOOK',
+    section: 'context',
+    label: 'Look at my screen',
+    help: 'Lets JARVIS ask for one picture of your screen when you ask it to look. You click and choose what to share each time; the one picture goes to the brain you use and no video is kept. Needs the camera switch on.',
+    type: 'boolean',
+    default: '0',
+    risk: 'sensitive',
+    apply: 'live',
+    visibleIn: 'simple',
+  },
+  {
     id: 'JARVIS_CONTEXT',
     section: 'context',
     label: 'Context',

@@ -129,6 +129,9 @@ const CameraView = memo(function CameraView() {
   useEffect(() => {
     let held = false
     let gone = false
+    const unwatch = camera.onCameraChange((live) => {
+      if (!live && held) failed_('The camera was turned off. Close this and open it again to restart it.')
+    })
     void camera
       .holdCamera()
       .then((source) => {
@@ -144,11 +147,14 @@ const CameraView = memo(function CameraView() {
         failed_(
           err?.name === 'NotAllowedError'
             ? 'Camera access is not permitted.'
-            : `The camera could not be opened: ${err?.message ?? err}`,
+            : err?.name === 'SeeingOffError'
+              ? err.message
+              : `The camera could not be opened: ${err?.message ?? err}`,
         ),
       )
     return () => {
       gone = true
+      unwatch()
       if (held) camera.releaseCamera()
     }
   }, [])

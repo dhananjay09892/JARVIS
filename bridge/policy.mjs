@@ -661,7 +661,7 @@ export const RULE_REASONS = Object.freeze({
   'own-display': "JARVIS's own display and interface controls.",
   'own-browser': "JARVIS's browser tools; acting tools exist only when writes are on.",
   'own-server-list': "JARVIS's own server: only its listed tools run, and effectful ones ask for approval.",
-  'own-camera': 'The camera, gated by the browser permission and a visible indicator.',
+  'own-camera': 'The camera or a screen picture: gated by the settings switches, the browser permission and a visible indicator.',
   'effectful-name': 'The tool name contains an action verb, so it needs general writes.',
   'read-only-server': 'A server on the read-only allowlist.',
   'read-name': 'The tool name begins with a read verb.',

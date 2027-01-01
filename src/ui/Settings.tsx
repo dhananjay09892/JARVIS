@@ -89,6 +89,8 @@ const FALLBACK: Record<string, Pick<SettingDef, 'default' | 'options' | 'help'>>
   JARVIS_SPEAKER_ID: { default: '0', help: '' },
   JARVIS_ALERTS: { default: '1', help: '' },
   JARVIS_QUIET_HOURS: { default: '22:00-07:00', help: '' },
+  JARVIS_SEEING: { default: '1', help: '' },
+  JARVIS_SCREEN_LOOK: { default: '0', help: '' },
   JARVIS_CONTEXT: { default: '0', help: '' },
   JARVIS_CONTEXT_TIME: { default: '1', help: '' },
   JARVIS_CONTEXT_SYSTEM: { default: '0', help: '' },
@@ -396,6 +398,9 @@ export function Settings() {
   const quietValue = s?.JARVIS_QUIET_HOURS || quietHours.default
   const quietOn = quietValue !== 'off'
   const [quietFrom, quietTo] = (quietOn ? quietValue : quietHours.default).split('-')
+  const seeing = def(schema, 'JARVIS_SEEING')
+  const screenLook = def(schema, 'JARVIS_SCREEN_LOOK')
+  const seeingOn = (s?.JARVIS_SEEING || seeing.default) === '1'
   const context = def(schema, 'JARVIS_CONTEXT')
   const contextTime = def(schema, 'JARVIS_CONTEXT_TIME')
   const contextSystem = def(schema, 'JARVIS_CONTEXT_SYSTEM')
@@ -404,6 +409,27 @@ export function Settings() {
   const contextBudget = s?.JARVIS_CONTEXT_TOKENS || contextTokens.default
   const contextBlock = (
     <>
+      <label title={seeing.help || undefined}>
+        <input
+          type="checkbox"
+          checked={seeingOn}
+          disabled={busy || !s}
+          onChange={(e) => patchSetting({ JARVIS_SEEING: e.target.checked ? '1' : '0' })}
+        />{' '}
+        Camera (look, watch and hand gestures)
+      </label>
+      <label title={screenLook.help || undefined}>
+        <input
+          type="checkbox"
+          checked={(s?.JARVIS_SCREEN_LOOK || screenLook.default) === '1'}
+          disabled={busy || !s || !seeingOn}
+          onChange={(e) => patchSetting({ JARVIS_SCREEN_LOOK: e.target.checked ? '1' : '0' })}
+        />{' '}
+        Look at my screen when I ask
+      </label>
+      <p className="mem-note">
+        Turning the camera off also turns off screen looking. A screen picture needs your click each time.
+      </p>
       <label title={context.help || undefined}>
         <input
           type="checkbox"

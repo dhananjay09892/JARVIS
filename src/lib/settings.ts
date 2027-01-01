@@ -1,4 +1,5 @@
 import { BRIDGE_HTTP_URL } from '../config'
+import { shutCamera } from './camera'
 import { probeCapabilities } from './capabilities'
 
 export type PublicSettings = {
@@ -51,6 +52,10 @@ export type PublicSettings = {
   JARVIS_ALERTS: string
   /** 'HH:MM-HH:MM' local time, or 'off' (plan 12, Q33). '' means the default (22:00-07:00). */
   JARVIS_QUIET_HOURS: string
+  /** '1' | '0' — whether the camera may be used (plan 11). '' means the default (on). */
+  JARVIS_SEEING: string
+  /** '1' | '0' — whether one picture of the screen may be asked for (plan 11). '' means the default (off). */
+  JARVIS_SCREEN_LOOK: string
   /** '1' | '0' — the context broker's master switch (plan 14, Q39). '' means the default (off). */
   JARVIS_CONTEXT: string
   /** '1' | '0' — add the local date and time (plan 14, Q39). '' means the default (on, once context is on). */
@@ -314,6 +319,8 @@ export async function saveSettings(patch: Record<string, string>): Promise<SaveR
   const data = await res.json().catch(() => ({}))
   if (!res.ok || data.ok === false) throw new Error(data.reason ?? 'Could not save settings.')
   if ('ELEVENLABS_API_KEY' in patch) await probeCapabilities()
+  // Off means off now, not at the next poll.
+  if (patch.JARVIS_SEEING === '0') shutCamera()
   return {
     appliedLive: [],
     nextConversation: [],
