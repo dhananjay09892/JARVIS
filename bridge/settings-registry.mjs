@@ -425,6 +425,17 @@ const DEFS = [
     visibleIn: 'advanced',
   },
   {
+    id: 'JARVIS_HOME_ASSISTANT_BRAIN',
+    section: 'devices',
+    label: 'Let the brain read my devices',
+    help: 'Lets the brain you use read the name and state of the devices on your allowed list, so you can ask "is the kitchen light on?". It cannot switch anything. Names and states go to that brain. It applies from your next conversation. Needs Home Assistant switched on.',
+    type: 'boolean',
+    default: '0',
+    risk: 'sensitive',
+    apply: 'live',
+    visibleIn: 'advanced',
+  },
+  {
     id: 'JARVIS_WORK',
     section: 'context',
     label: 'Work desk',

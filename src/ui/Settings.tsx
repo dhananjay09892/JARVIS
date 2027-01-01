@@ -4,6 +4,7 @@ import { BACKEND, BRIDGE_HTTP_URL } from '../config'
 import { Agents } from './Agents'
 import { Skills } from './Skills'
 import { Documents } from './Documents'
+import { SmartHome } from './SmartHome'
 import { Knowledge } from './Knowledge'
 import { Meetings } from './Meetings'
 import { Work } from './Work'
@@ -1166,6 +1167,9 @@ export function Settings() {
 
             <h3>Context</h3>
             {contextBlock}
+
+            <h3>Smart home</h3>
+            <SmartHome settings={s} busy={busy} patchSetting={patchSetting} reload={() => run(async () => setS(await getSettings()))} />
 
             <h3>Actions</h3>
             <label>

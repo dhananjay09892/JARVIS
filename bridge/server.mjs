@@ -49,6 +49,7 @@ import { createObligationWatcher } from './admin-obligations.mjs'
 import { createVaultRoutes, vaultLocalReply, VAULT_BODY_LIMIT } from './admin-vault-routes.mjs'
 import { createHomeAssistant, parseAllowList } from './home-assistant.mjs'
 import { createHomeRoutes } from './home-assistant-routes.mjs'
+import { homeServer } from './home-assistant-tools.mjs'
 import { createKnowledgeBase, parseSources, KNOWLEDGE_SETTINGS } from './knowledge-base.mjs'
 import { createMeetingBriefs, createFollowUps } from './meeting-briefs.mjs'
 import { createTaskDrafts } from './meeting-tasks.mjs'
@@ -3434,7 +3435,9 @@ const homeAssistant = createHomeAssistant({
   token: () => setting('HOME_ASSISTANT_TOKEN') ?? null,
   allowed: () => parseAllowList(setting('JARVIS_HOME_ASSISTANT_ENTITIES') ?? ''),
   allowWrites: () => ALLOW_WRITES,
+  audit,
 })
+const homeBrainOn = () => setting('JARVIS_HOME_ASSISTANT') === '1' && setting('JARVIS_HOME_ASSISTANT_BRAIN') === '1'
 const homeRoutes = createHomeRoutes({
   home: () => homeAssistant,
   getAllowed: () => parseAllowList(setting('JARVIS_HOME_ASSISTANT_ENTITIES') ?? ''),
@@ -3896,6 +3899,8 @@ wss.on('connection', (socket, req) => {
     jarvis_eyes: visionServer(ask),
     // The owner's receipts, redacted, when they switched brain access on.
     ...(vaultBrainOn() && { jarvis_vault: vaultServer(adminVault, vaultBrainOn) }),
+    // Allowed devices' states, read-only, when they switched brain access on.
+    ...(homeBrainOn() && { jarvis_home: homeServer(() => homeAssistant, homeBrainOn) }),
     // Only the voice session gets this server, so only it can start or list
     // named agents; a worker never does (agent-runtime.mjs WORKER_RULES).
     jarvis_tasks: taskServer(taskManager, { agents: switchedAgents, drafts: agentDrafter, approve: auditedApprove(approvalHub.request, audit, 'voice'), inbox: approvalInbox, schedules: missionSchedules }),

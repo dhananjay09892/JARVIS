@@ -8,6 +8,9 @@
  *     .state(entityId)               → one allow-listed entity
  *     .control(entityId, action)     → turn_on | turn_off | toggle on a free-tier entity
  *
+ * `audit` hears every control call, done or refused: the entity, the action and
+ * the outcome, never the token.
+ *
  * Rules (the safety rules are not options):
  *  - Off until the owner switches it on. With no URL or token it does nothing.
  *  - Only entities on the allow-list can be read or controlled. Anything else is
@@ -88,6 +91,7 @@ export function createHomeAssistant({
   enabled = () => false,
   allowWrites = () => false,
   request = httpRequest,
+  audit = null,
 } = {}) {
   const fail = (reason, extra = {}) => ({ ok: false, reason, ...extra })
   const allowSet = () => {
@@ -117,6 +121,31 @@ export function createHomeAssistant({
     if (typeof id !== 'string' || !ENTITY.test(id)) return fail('That is not an entity name.')
     if (!allowSet().has(id)) return fail('That device is not on your allowed list.')
     return null
+  }
+
+  const record = (entity, action, ok) => {
+    try {
+      audit?.({ type: 'home', actor: 'system', entity, action: ACTIONS[action] ?? 'other', state: ok ? 'done' : 'refused' })
+    } catch { /* a log that cannot be written never changes the answer */ }
+  }
+
+  const switchDevice = async (id, action) => {
+    const no = refuseUnlisted(id)
+    if (no) return no
+    const service = ACTIONS[action]
+    if (!service) return fail('Say turn_on, turn_off or toggle.')
+    const domain = domainOf(id)
+    if (!FREE_DOMAINS.includes(domain)) {
+      return fail(TIERED_DOMAINS.includes(domain)
+        ? `Controlling a ${domain.replace(/_/g, ' ')} needs the risk tiers, which are not built yet, so it can only be read.`
+        : 'JARVIS cannot control that kind of device yet.')
+    }
+    if (!allowWrites()) return fail('Controlling devices needs JARVIS_ALLOW_WRITES to be on.')
+    const r = ready()
+    if (!r.ok) return r
+    const got = await call(r, 'POST', `/api/services/${domain}/${service}`, { entity_id: id })
+    if (!got.ok) return got
+    return { ok: true, entity: id, action: service }
   }
 
   return Object.freeze({
@@ -164,22 +193,9 @@ export function createHomeAssistant({
     },
 
     async control(id, action) {
-      const no = refuseUnlisted(id)
-      if (no) return no
-      const service = ACTIONS[action]
-      if (!service) return fail('Say turn_on, turn_off or toggle.')
-      const domain = domainOf(id)
-      if (!FREE_DOMAINS.includes(domain)) {
-        return fail(TIERED_DOMAINS.includes(domain)
-          ? `Controlling a ${domain.replace(/_/g, ' ')} needs the risk tiers, which are not built yet, so it can only be read.`
-          : 'JARVIS cannot control that kind of device yet.')
-      }
-      if (!allowWrites()) return fail('Controlling devices needs JARVIS_ALLOW_WRITES to be on.')
-      const r = ready()
-      if (!r.ok) return r
-      const got = await call(r, 'POST', `/api/services/${domain}/${service}`, { entity_id: id })
-      if (!got.ok) return got
-      return { ok: true, entity: id, action: service }
+      const out = await switchDevice(id, action)
+      record(id, action, out.ok)
+      return out
     },
   })
 }
